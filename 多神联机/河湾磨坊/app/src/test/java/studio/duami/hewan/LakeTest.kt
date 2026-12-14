@@ -31,4 +31,33 @@ class LakeTest{
         lake.center()
         assertEquals(0f,lake.x,.001f)
     }
+
+    @Test fun trackingLossRequiresRelease(){
+        sample(19f,true,10)
+        sample(23f,true,60)
+        lake.drag(emptyList(),90)
+        sample(23f,true,100)
+        assertEquals(-1,sample(23f,false,170))
+        sample(23f,true,200)
+        assertEquals(3,sample(23f,false,300))
+    }
+
+    @Test fun heldPinchDoesNotEnterAfterRecenterOrTimeout(){
+        sample(23f,true,0)
+        lake.center()
+        sample(23f,true,120)
+        assertEquals(-1,sample(23f,false,260))
+        sample(23f,true,400)
+        assertEquals(-1,sample(23f,false,1100))
+    }
+
+    @Test fun bothHandsAndMenuPinchesAreIgnored(){
+        val first=Finger(0,P(23f,5f,34f),P(0f,0f,0f),false,true)
+        lake.suspendInput(listOf(first))
+        sample(23f,true,10)
+        assertEquals(-1,sample(23f,false,50))
+        sample(23f,true,60)
+        lake.drag(listOf(first,first.copy(id=1)),80)
+        assertEquals(-1,sample(23f,false,100))
+    }
 }

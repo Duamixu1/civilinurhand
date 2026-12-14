@@ -125,6 +125,7 @@ try{
     }
   }
   await page.click('#reset')
+  await page.click('#again')
   const one=await snap('全镇')
   const two=await snap('走动')
   check(!one.equals(two))
@@ -157,7 +158,19 @@ try{
     await page.mouse.up()
     check.equal(await page.innerText('#build'),'拆桥')
   }else await page.click('#build')
-  await snap('桥');await page.click('#enter')
+  await snap('桥')
+  if(w===1280){
+    await page.mouse.move(648,493)
+    await page.mouse.down()
+    await page.mouse.move(722,451,{steps:6})
+    await page.mouse.up()
+    check.equal(await page.innerText('#build'),'拆桥')
+    await page.click('#home')
+  }
+  await page.click('#reset')
+  await page.click('#keep')
+  check.equal(await page.innerText('#build'),'拆桥')
+  await page.click('#enter')
   await page.waitForSelector('body.in',{state:'attached'})
   await page.click('#backLake')
   await page.waitForSelector('body.onLake',{state:'attached'})
@@ -177,6 +190,7 @@ try{
   await snap('出餐')
   await page.click('#south')
   await page.click('#reset')
+  await page.click('#again')
   await snap('南埠')
   await page.click('#fair')
   await page.waitForFunction(()=>document.getElementById('market').textContent.includes('下一担 · 茶叶'))
@@ -214,4 +228,77 @@ try{
   check.deepEqual(errors,[])
   await page.close()
  }
+ const mobile=await browser.newPage({viewport:{width:402,height:714},isMobile:true,hasTouch:true})
+ const problems=[]
+ mobile.on('pageerror',e=>problems.push(e.message))
+ await mobile.goto(new URL('./河湾磨坊.html',import.meta.url).href)
+ await mobile.tap('#showPins')
+ await mobile.waitForSelector('#pin4')
+ const pt=await mobile.locator('#pin4').boundingBox()
+ await mobile.tap('#showPins')
+ await mobile.tap('#regions')
+ await mobile.touchscreen.tap(Math.round(pt.x+pt.width/2),Math.round(pt.y+pt.height/2+24))
+ check.equal(await mobile.innerText('h1'),'西湖春晓')
+ const client=await mobile.context().newCDPSession(mobile)
+ const touches=(type,xs)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:xs.map((x,id)=>({x,y:352,id}))})
+ await touches('touchStart',[80,200])
+ await touches('touchMove',[20,260])
+ await touches('touchEnd',[])
+ await mobile.tap('#showPins')
+ await mobile.waitForTimeout(350)
+ const moved=await mobile.locator('#pin4').boundingBox()
+ check(moved.x>pt.x+20,'zoom toward the two-finger midpoint')
+ check.equal(await mobile.innerText('h1'),'西湖春晓')
+ await mobile.tap('#centerLake')
+ await mobile.tap('#regions')
+ await mobile.tap('#place7')
+ const pin=mobile.locator('#pin7')
+ const before=await pin.boundingBox()
+ const dragPin=(type,dx)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[
+   {x:before.x+before.width/2+dx,y:before.y+before.height/2,id:0}
+ ]})
+ await dragPin('touchStart',0)
+ await dragPin('touchMove',38)
+ await dragPin('touchEnd',38)
+ await mobile.waitForTimeout(400)
+ check.equal(await mobile.innerText('h1'),'葛岭水磨')
+ check((await pin.boundingBox()).x>before.x+18,'dragging on a pin should pan the lake')
+ await mobile.tap('#pin7')
+ await mobile.waitForSelector('body.in',{state:'attached'})
+ await mobile.tap('#backLake')
+ await mobile.waitForSelector('body.onLake',{state:'attached'})
+ check.equal(await mobile.innerText('h1'),'葛岭水磨')
+ await mobile.tap('#showPlaces')
+ await mobile.tap('#go7')
+ await mobile.waitForSelector('body.south',{state:'attached'})
+ await mobile.tap('#inn')
+ check.equal(await mobile.innerText('h1'),'酒楼')
+ for(const [width,height] of [[402,714],[714,402],[844,390],[667,375],[320,568],[932,430]]){
+   await mobile.setViewportSize({width,height})
+   await mobile.waitForTimeout(300)
+   const clash=await mobile.evaluate(()=>{
+     const rects=[...document.querySelectorAll('button,header,#market,#story')].filter(b=>b.getClientRects().length)
+     const hits=[]
+     for(const [i,b] of rects.entries()){
+       const a=b.getBoundingClientRect()
+       if(a.left<0||a.right>innerWidth+.5||a.bottom>innerHeight+.5)hits.push(b.id+' clipped')
+       for(const c of rects.slice(i+1)){
+         const d=c.getBoundingClientRect()
+         if(Math.min(a.right,d.right)-Math.max(a.left,d.left)>1&&Math.min(a.bottom,d.bottom)-Math.max(a.top,d.top)>1)hits.push(b.id+' overlaps '+c.id)
+       }
+     }
+     return hits
+   })
+   check.deepEqual(clash,[],width+' '+clash.join(','))
+   if(width===844||width===402){
+     const shot=PNG.sync.read(await mobile.screenshot({path:'proof/酒楼触屏'+width+'.png'}))
+     check(new Set(shot.data).size>100)
+   }
+ }
+ await mobile.tap('#backLake')
+ await mobile.waitForSelector('body.onLake',{state:'attached'})
+ check.equal(await mobile.innerText('h1'),'葛岭水磨')
+ check.deepEqual(problems,[])
+ await mobile.close()
+ console.log('Touch, pinch, navigation and layout checks passed')
 }finally{await browser.close()}

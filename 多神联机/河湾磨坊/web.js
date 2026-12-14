@@ -89,19 +89,18 @@ let overview=true
 const lake=lakeView(m,render,visit)
 function visit(i){
  if(busy)return
- busy=true;stallTap=null;stop()
- $('veil').style.opacity=1
+ beginChange()
  setTimeout(()=>{
    overview=i<0
    g.inside=i===1
    zone=overview||i===8?0:i<2?1:i<4?2:3
    spot=zone===3?i-4:zone===2?i-2:-1
-   ctrl.enabled=!overview
    updateUI();lake.show(overview);home()
-   $('veil').style.opacity=0;busy=false
+   finishChange()
  },230)
 }
 icon('backLake',ArrowLeft,'西湖')
+document.querySelector('nav').prepend($('backLake'))
 $('backLake').onclick=()=>visit(-1)
 $('views').insertAdjacentHTML('beforeend','<button id="south">南埠</button>')
 document.querySelector('footer').insertAdjacentHTML('beforeend','<button id="boat" title="摇橹，靠岸后托起两篓货"></button><button id="fair" title="换一筐先送"></button><button id="inn" title="酒楼扇火，没到货就先送鱼"></button><button id="cha" title="茶馆点茶，没到货就先送茶"></button>')
@@ -111,7 +110,7 @@ function southAct(i){
  if(i===0)h.boat()
  else if(i===1)h.prefer(1-h.next)
  else h.help(i-2)
- if(spot!==i){spot=i;home()}
+ if(spot!==i){spot=i;updateUI();home()}
  tone([290,370,460,572][i])
 }
 points.forEach((id,i)=>$(id).onclick=()=>southAct(i))
@@ -172,21 +171,46 @@ function updateUI(){
  $('palm').title=g.inside?'按住推磨':'按住借手'
  $('build').title=g.bridge?'捏起桥板':'从一侧桥头划到另一侧，或点此铺桥'
 }
+function beginChange(){
+ busy=true;stop();ctrl.enabled=false
+ document.body.classList.add('changing')
+ $('veil').style.opacity=1
+}
+function finishChange(){
+ busy=false;ctrl.enabled=!overview
+ document.body.classList.remove('changing');$('veil').style.opacity=0
+}
 function enter(){
- if(busy)return;busy=true;tone(523,.4);$('veil').style.opacity=1
- setTimeout(()=>{stop();g.inside=!g.inside;updateUI();home();$('veil').style.opacity=0;busy=false},245)
+ if(busy)return
+ beginChange();tone(523,.4)
+ setTimeout(()=>{g.inside=!g.inside;updateUI();home();finishChange()},245)
 }
 function bridge(){g.bridge?g.remove():g.lay();tone(320);updateUI()}
-function stop(){g.palm=false;hold=false;mode='';preview=0;ctrl.enabled=!overview}
+let owner=null,stallTap=null
+function stop(){
+ g.palm=false;hold=false;mode='';preview=0;ctrl.enabled=!overview&&!busy
+ owner=null;stallTap=null
+}
 $('build').onclick=bridge;$('enter').onclick=enter;$('home').onclick=()=>{spot=-1;updateUI();home()}
-$('reset').onclick=()=>{g=new Mill();spot=-1;stop();updateUI();home()}
-function lend(e){e.currentTarget.setPointerCapture(e.pointerId);if(g.inside)hold=true;else g.palm=true}
+$('reset').onclick=()=>{stop();$('restart').showModal()}
+$('keep').onclick=()=>$('restart').close()
+$('again').onclick=()=>{
+ $('restart').close();g=new Mill();spot=-1;stop();updateUI();home()
+}
+function lend(e){
+ if(busy||owner!=null||!e.isPrimary||e.button!==0)return
+ owner=e.pointerId;stallTap=null;e.currentTarget.setPointerCapture(e.pointerId)
+ if(g.inside)hold=true;else g.palm=true
+}
 $('palm').onpointerdown=lend
-$('action').onpointerdown=e=>{if(g.inside)lend(e);else enter()}
+$('action').onpointerdown=e=>{if(g.inside)lend(e)}
+$('action').onclick=e=>{if(!g.inside)enter();else if(!e.detail)g.push(.65)}
 $('palm').onkeydown=e=>{if(e.code==='Space'||e.code==='Enter'){if(g.inside)hold=true;else g.palm=true}}
-window.addEventListener('keyup',stop);window.addEventListener('blur',stop)
+window.addEventListener('keyup',e=>{if(owner==null&&['Space','Enter'].includes(e.code))stop()})
+window.addEventListener('blur',stop)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+window.addEventListener('resize',stop)
 const pointer=new T.Raycaster()
-let stallTap=null
 function stallAtPointer(){
  const hit=pointer.intersectObjects([m.street,m.cook,m.maker,m.press],false)[0]
  if(!hit)return -1
@@ -206,33 +230,37 @@ function point(e){
  return pointer.ray.intersectPlane(new T.Plane(v(0,1,0),g.inside?-2.8:-.39),v())||v(100,0,0)
 }
 canvas.addEventListener('pointerdown',e=>{
- if(overview||busy)return
+ if(overview||busy||e.button!==0)return
+ if(owner!=null){e.stopImmediatePropagation();return}
  stallTap=null
+ if(!e.isPrimary)return
  const p=point(e)
+ const tap={x:e.clientX,y:e.clientY,id:e.pointerId,time:e.timeStamp}
  const port=!g.inside&&e.isPrimary&&(zone===3||zone===0)?portAtPointer():-1
  if(port>=0){
-   stallTap={port,x:e.clientX,y:e.clientY,id:e.pointerId}
+   stallTap={...tap,port}
    if(zone===3&&port===0&&g.harbor.phase==='dock'&&g.harbor.free){
-     mode='unload';start=p.x;ctrl.enabled=false;canvas.setPointerCapture(e.pointerId);e.stopImmediatePropagation()
+     owner=e.pointerId;mode='unload';start=p.x;ctrl.enabled=false;canvas.setPointerCapture(e.pointerId);e.stopImmediatePropagation()
    }
    return
  }
  const stall=!g.inside&&e.isPrimary?stallAtPointer():-1
  if(g.inside){mode='push';start=e.clientX;g.push(.28)}
  else if(stall>=0){
-   stallTap={stall,x:e.clientX,y:e.clientY,id:e.pointerId}
+   stallTap={...tap,stall}
    return
  }
  else if(Math.abs(p.z-10)<3.5&&Math.abs(p.x)<9){
-   if(g.bridge)bridge()
+   if(g.bridge){stallTap={...tap,bridge:true};return}
    else if(Math.abs(p.x)<3){g.palm=true;mode='palm'}
    else{mode='draw';start=Math.sign(p.x)}
- }else if(p.x>11&&p.x<27&&p.z>-10&&p.z<3){enter();return}
- else if(p.x>=31&&p.x<38&&p.z>0&&p.z<9){mode='route';route(1-g.market.next)}
+ }else if(p.x>11&&p.x<27&&p.z>-10&&p.z<3){stallTap={...tap,door:true};return}
+ else if(p.x>=31&&p.x<38&&p.z>0&&p.z<9){mode='route';stallTap={...tap,route:true}}
  else return
- e.stopImmediatePropagation();ctrl.enabled=false;canvas.setPointerCapture(e.pointerId)
+ owner=e.pointerId;e.stopImmediatePropagation();ctrl.enabled=false;canvas.setPointerCapture(e.pointerId)
 },true)
 canvas.addEventListener('pointermove',e=>{
+ if(owner!=null&&owner!==e.pointerId)return
  if(stallTap&&Math.hypot(e.clientX-stallTap.x,e.clientY-stallTap.y)>8)stallTap=null
  if(mode==='unload')g.harbor.raise((point(e).x-start)/9)
  if(mode==='route'){
@@ -248,10 +276,15 @@ canvas.addEventListener('pointermove',e=>{
  }
  if(mode==='push'){g.push((e.clientX-start)/60);start=e.clientX}
 })
-for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(ev,e=>{
+ if(e.pointerId!==(owner??stallTap?.id))return
+ if(ev==='lostpointercapture'&&owner==null)return
  const tap=stallTap
- stallTap=null;stop()
- if(ev==='pointerup'&&tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8){
+ stop()
+ if(ev==='pointerup'&&tap&&e.timeStamp-tap.time<600&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8){
+   if(tap.door){enter();return}
+   if(tap.bridge){if(g.bridge)bridge();return}
+   if(tap.route){route(1-g.market.next);return}
    if(tap.port!==undefined){
      if(zone!==3){zone=3;spot=-1;updateUI();home()}else southAct(tap.port)
    }else if(zone===2)order(tap.stall)
@@ -262,7 +295,8 @@ function draw(now){
  const dt=Math.min(.07,(now-last)*.001);last=now
  const old=g.bridge,spin=g.angle
  if(hold)g.push(dt*2.4)
- g.tick(dt);if(old!==g.bridge)updateUI()
+ if(!$('restart').open)g.tick(dt)
+ if(!overview&&old!==g.bridge)updateUI()
  if(overview){lake.draw(g.time);requestAnimationFrame(draw);return}
  const q=g.market
  animateMarket(q,g.time)

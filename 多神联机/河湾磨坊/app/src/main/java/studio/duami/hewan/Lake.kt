@@ -39,12 +39,26 @@ internal class Lake {
     private var anchor=P(0f,0f,0f)
     private var started=0L
     private var moved=false
-    fun clear(){held=-1}
+    private val waitForRelease=mutableSetOf<Int>()
+    fun clear(){
+        if(held>=0)waitForRelease.add(held)
+        held=-1
+    }
+    fun suspendInput(hands:List<Finger>){
+        clear()
+        for(h in hands)if(h.pinch)waitForRelease.add(h.id) else waitForRelease.remove(h.id)
+    }
     fun center(){x=0f;z=0f;zoom=1f;clear()}
     // One sample per tracking frame. The fingertip is already in moving model coordinates.
     fun drag(hands:List<Finger>,now:Long):Int{
+        for(h in hands)if(!h.pinch)waitForRelease.remove(h.id)
+        if(hands.count{it.pinch}>1){suspendInput(hands);return -1}
         if(held<0){
-            val hand=hands.firstOrNull{it.pinch&&abs(it.tip.x)<97&&abs(it.tip.z)<64&&it.tip.y in -4f..32f}?:return -1
+            val hand=hands.firstOrNull{it.pinch&&it.id !in waitForRelease}?:return -1
+            if(abs(hand.tip.x)>=97||abs(hand.tip.z)>=64||hand.tip.y !in -4f..32f){
+                waitForRelease.add(hand.id)
+                return -1
+            }
             held=hand.id
             started=now
             anchor=hand.tip
@@ -55,7 +69,7 @@ internal class Lake {
         val p=h.tip
         if(hypot(p.x-anchor.x,p.z-anchor.z)*zoom>2.7f)moved=true
         if(!h.pinch){
-            clear()
+            held=-1
             if(moved||now-started>600||anchor.y>14)return -1
             val near=stops.minByOrNull{hypot(it.x-anchor.x,it.z-anchor.z)}?:return -1
             return if(hypot(near.x-anchor.x,near.z-anchor.z)<5.5f)stops.indexOf(near) else -1

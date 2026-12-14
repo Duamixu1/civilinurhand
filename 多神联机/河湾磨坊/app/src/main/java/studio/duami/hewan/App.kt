@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,8 +108,9 @@ private fun Play(){
     val size=panelSize(.72f,.15f,LengthUnit.Meters)
     SpatialView(modifier=Modifier.fillMaxSize(),attachments={
         AttachmentPanel("buttons",size,AttachmentPanelComponent.Alignment.CENTER){
-            Column(horizontalAlignment=Alignment.CenterHorizontally){
-                Text(w.status,fontSize=17.sp,color=Color.White,modifier=Modifier.background(Color(0xcc153631)).padding(5.dp))
+            Column(Modifier.wrapContentSize(Alignment.TopCenter).background(Color(0xd614392f),RoundedCornerShape(8.dp)).padding(horizontal=8.dp,vertical=4.dp),
+                horizontalAlignment=Alignment.CenterHorizontally){
+                Text(w.status,fontSize=17.sp,color=Color(0xffffedc0),modifier=Modifier.padding(4.dp))
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     val main=when{
                         w.overview&&w.browse->w.labels().take(4)
@@ -126,12 +128,12 @@ private fun Play(){
                             w.overview&&w.listing->w.visit(hearStop(s))
                             else->w.command(s)
                         }
-                    }){Text(s,fontSize=15.sp)}
+                    }){Text(s,fontSize=15.sp,color=if(s.startsWith("入·"))Color(0xffffd78d) else Color.White)}
                     if(w.overview&&!w.listing&&!w.browse)VoiceButton(c,w)
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     val tabs=when{
-                        w.overview&&w.browse->w.labels().drop(4)+listOf(if(w.area<0)"收起" else "全湖")
+                        w.overview&&w.browse->w.labels().drop(4)+listOf("收起")
                         w.overview&&w.listing->stops.drop(4).map{it.name}+listOf("全镇","收起")
                         w.overview&&w.area>=0->listOf("本区","全湖")
                         w.overview->emptyList()
@@ -145,7 +147,7 @@ private fun Play(){
                             w.overview&&hearStop(s)>=0->w.visit(hearStop(s))
                             else->w.command(s)
                         }
-                    }){Text(s,fontSize=15.sp)}
+                    }){Text(s,fontSize=15.sp,color=if(s.startsWith("入·"))Color(0xffffd78d) else Color.White)}
                 }
             }
         }
@@ -211,7 +213,7 @@ private class World{
         if(it.action<0)it.name else "入·"+it.name
     }?:regions.map{it.name}
     fun pick(s:String){
-        if(s=="收起"){browse=false;return}
+        if(s=="收起"){browse=false;chart.suspendInput(hands);return}
         if(s=="全湖"){command(s);return}
         val index=labels().indexOf(s)
         if(index<0)return
@@ -326,12 +328,12 @@ private class World{
         lake.place(ox,oy,oz,rx=tilt,size=factor)
     }
     fun trackLake(now:Long){
-        if(!overview||listing||browse||now<ignoreUntil)return
+        if(!overview||listing||browse||now<ignoreUntil){chart.suspendInput(hands);return}
         val x=chart.x
         val z=chart.z
         val next=chart.drag(hands,now)
         if(next>=0)visit(next)
-        else if(chart.x!=x||chart.z!=z)placeLake()
+        else if(chart.x!=x||chart.z!=z){feature="";placeLake()}
     }
     fun visit(i:Int){
         overview=i<0
@@ -387,7 +389,7 @@ private class World{
             "八区","areas"->{area=-1;feature="";listing=false;browse=true;chart.center();if(ready)placeLake()}
             "本区","sites"->{browse=true;listing=false;chart.clear()}
             "全湖","full"->{area=-1;feature="";browse=false;listing=false;chart.center();if(ready)placeLake()}
-            "去往","收起","list"->{listing=!listing;chart.clear();speech=""}
+            "去往","收起","list"->{listing=!listing;chart.suspendInput(hands);speech=""}
             "放大","缩小","larger","smaller"->{
                 val mult=if(s=="放大"||s=="larger")1.23f else 1/1.23f
                 chart.zoom=(chart.zoom*mult).coerceIn(.78f,2.83f)
@@ -420,7 +422,10 @@ private class World{
             "铺桥","build"->g.build()
             "拆桥","remove"->g.remove()
             "推磨","push"->g.push(4f)
-            "回正","center"->{chart.center();area=-1;feature="";reposition()}
+            "回正","center"->{
+                if(overview){chart.center();area=-1;feature=""}
+                if(ready)reposition()
+            }
             "reset"->{g=Mill();chart.center();visit(8)}
             else->if(s.startsWith("pick"))s.drop(4).toIntOrNull()?.let{labels().getOrNull(it)?.let(::pick)}
         }

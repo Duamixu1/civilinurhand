@@ -67,7 +67,7 @@ export function lakeView(m,render,go){
  scene.fog=new T.Fog(0xe4f1ed,100,280)
  const clock=reflection(m,scene)
  const jets=[[0,15,19,4],[13,-7,13,5],[-18,-8,8,3],[-24,10,5,3],[33,-5,7,4],[15,20,5,1.6]]
- let active=true,close=false,pins=false,x=0,z=0,zoom=1,yaw=0,distance=180
+ let active=true,close=false,pins=false,x=0,z=0,zoom=1,yaw=0
  const overlay=$('lakeUI'),menu=$('places'),bar=$('mapbar'),tools=$('zoom'),points=$('pins')
  const open=button(bar,'showPlaces',Map,'去往',true)
  const mic=button(bar,'listen',Mic,'语音选地点')
@@ -75,8 +75,11 @@ export function lakeView(m,render,go){
  const mark=button(tools,'showPins',MapPin,'地名')
  const home=button(tools,'centerLake',Focus,'回到全览')
  const more=button(tools,'closer',Plus,'放大'),less=button(tools,'further',Minus,'缩小')
- const reset=()=>{yaw=0;focus(-1);pins=false}
- const zoomBy=k=>{zoom=bound(zoom*k,.86,5)}
+ const reset=()=>{yaw=0;focus(-1);displayPins(false)}
+ function zoomBy(k){
+   zoom=bound(zoom*k,.86,5)
+   more.disabled=zoom>=5;less.disabled=zoom<=.86
+ }
  home.onclick=reset;more.onclick=()=>zoomBy(1.32);less.onclick=()=>zoomBy(1/1.32)
  function toggle(value){
    close=value
@@ -86,6 +89,12 @@ export function lakeView(m,render,go){
    document.body.classList.toggle('afloat',value&&active)
  }
  let area=-1,selected=-1
+ function displayPins(value){
+   pins=value
+   mark.replaceChildren(createElement(pins?MapPinOff:MapPin))
+   mark.setAttribute('aria-pressed',String(pins))
+   mark.title=pins?'收起地名':'展开地名'
+ }
  const overview=button(bar,'regions',Compass,'八区',true)
  const original=destinations.map(([name],i)=>{
    const b=button(menu,'go'+i,null,name,true)
@@ -105,12 +114,14 @@ export function lakeView(m,render,go){
    overview.lastChild.textContent=a?'全湖':'八区'
    overview.title=overview.lastChild.textContent
    overview.setAttribute('aria-label',overview.title)
-   $('locale').textContent=close||!a?'':a.about
+   $('locale').textContent=close||!a?'':selected<0?a.about:a.sites[selected][0]+' · '+a.name
+   zoomBy(1);displayPins(pins)
    points.replaceChildren();pinsList.length=0
    sites().forEach(([name,,,id],j)=>{
      const b=button(points,'pin'+j,id!=null?MapPin:null,name,true)
      b.className=id!=null?'actionPin':area<0?'areaPin':'sightPin'
-     b.onclick=()=>select(j)
+     // Pointer input shares the map drag threshold. Keep native keyboard activation.
+     b.onclick=e=>{if(e.detail===0)select(j)}
      pinsList.push(b)
    })
  }
@@ -124,12 +135,14 @@ export function lakeView(m,render,go){
    if(area<0)return focus(i)
    const [name,u,v,id]=sites()[i]
    if(id!=null)return go(id)
-   x=u;z=v;zoom=5;selected=i
+   x=u;z=v;zoom=5;selected=i;zoomBy(1)
    $('locale').textContent=name+' · '+districts[area].name
    showMenu(false)
  }
  function showMenu(b,regions=false){
    menu.hidden=!b;open.setAttribute('aria-expanded',String(b&&!regions))
+   overview.setAttribute('aria-expanded',String(b&&regions&&area<0))
+   walk.setAttribute('aria-expanded',String(b&&regions&&area>=0))
    if(!b)return
    menu.replaceChildren()
    if(!regions){menu.append(...original,town);return}
@@ -139,7 +152,7 @@ export function lakeView(m,render,go){
  }
  overview.onclick=()=>area<0?showMenu(menu.hidden||!$('place0'),true):focus(-1)
  open.onclick=()=>showMenu(menu.hidden||!$('go0'))
- mark.onclick=()=>{pins=!pins;mark.replaceChildren(createElement(pins?MapPinOff:MapPin));mark.setAttribute('aria-pressed',String(pins))}
+ mark.onclick=()=>{showMenu(false);displayPins(!pins)}
  sail.onclick=()=>{toggle(!close);showMenu(false);panel()}
  const walk=button(tools,'districtList',Map,'本区名录')
  walk.onclick=()=>showMenu(menu.hidden||!$('place0'),true)
@@ -154,10 +167,12 @@ export function lakeView(m,render,go){
  let rec,timeout
  function hint(s){$('heard').textContent=s;clearTimeout(timeout);timeout=setTimeout(()=>$('heard').textContent='',3400)}
  mic.onclick=()=>{
-   if(rec){rec.abort();return}
+   if(rec){cancelSpeech();return}
    try{
-     rec=new Recognize();rec.lang='zh-CN';rec.maxAlternatives=1
+     const request=new Recognize()
+     rec=request;rec.lang='zh-CN';rec.maxAlternatives=1
      rec.onresult=e=>{
+       if(rec!==request)return
        const i=identify(e.results[0][0].transcript)
        const region=districts.findIndex(a=>e.results[0][0].transcript.includes(a.name))
        if(!active)return
@@ -165,57 +180,87 @@ export function lakeView(m,render,go){
        else if(region>=0)focus(region)
        else{hint('没听清地名');showMenu(true)}
      }
-     rec.onerror=()=>{if(active){hint('语音暂不可用');showMenu(true)}}
-     rec.onend=()=>{mic.removeAttribute('aria-pressed');rec=null}
+     rec.onerror=()=>{if(active&&rec===request){hint('语音暂不可用');showMenu(true)}}
+     rec.onend=()=>{if(rec===request){mic.removeAttribute('aria-pressed');rec=null}}
      rec.start();mic.setAttribute('aria-pressed','true');hint('在听…')
    }catch{rec=null;hint('语音暂不可用');showMenu(true)}
+ }
+ function cancelSpeech(){
+   const pending=rec;rec=null;mic.removeAttribute('aria-pressed')
+   pending?.abort();hint('')
  }
  const touch=new globalThis.Map()
  let tap=null
 
- function pan(dx,dy){
-   if(close){yaw=bound(yaw-dx*.004,-1.06,1.06);return}
-   const scale=2*Math.tan(cam.fov*Math.PI/360)*distance/innerHeight
-   x=bound(x-dx*scale,-92,92);z=bound(z-dy*scale*1.5,-62,62)
+ const viewDistance=()=>Math.max(225,Math.min(area<0?750:315,359*innerHeight/innerWidth+49))/zoom
+ const viewTilt=()=>area>=0?.98:.74-.23*(zoom-1)/4
+ const targetHeight=()=>area>=0?Math.max(3,m.lakeRelief.userData.height(x,z)+2):3
+ // Intersect the screen ray with the horizontal plane through the target.
+ function offset(px,py){
+   const tilt=viewTilt(),scale=2*Math.tan(16*Math.PI/180)/innerHeight
+   const dx=(px-innerWidth/2)*scale,dy=(py-innerHeight/2)*scale
+   const s=Math.sin(tilt),distance=viewDistance()*s/(s+Math.cos(tilt)*dy)
+   return [dx*distance,dy*distance/s]
  }
- canvas.addEventListener('wheel',e=>{
+ function move(px,py,u,v,k=1){
+   if(close){yaw=bound(yaw-(u-px)*.004,-1.06,1.06);return}
+   const [a,b]=offset(px,py)
+   if(k!==1)zoomBy(k)
+   const [c,d]=offset(u,v)
+   x=bound(x+a-c,-92,92);z=bound(z+b-d,-62,62)
+ }
+ for(const surface of [points,canvas])surface.addEventListener('wheel',e=>{
    if(!active)return
    e.preventDefault()
-   if(!close)zoomBy(Math.exp(-e.deltaY*.0014))
+   if(!close)move(e.clientX,e.clientY,e.clientX,e.clientY,Math.exp(-e.deltaY*.0014))
  },{passive:false})
- canvas.addEventListener('pointerdown',e=>{
+ function cancelTouch(){touch.clear();tap=null}
+ window.addEventListener('blur',cancelTouch)
+ window.addEventListener('resize',cancelTouch)
+ for(const surface of [points,canvas])surface.addEventListener('pointerdown',e=>{
    if(!active)return
    e.stopImmediatePropagation()
+   if(e.button!==0)return
+   const dismissed=!menu.hidden
+   if(rec)cancelSpeech()
    showMenu(false);canvas.setPointerCapture(e.pointerId)
-   touch.set(e.pointerId,e);tap=touch.size===1?e:null
+   touch.set(e.pointerId,e);tap=!dismissed&&touch.size===1?e:null
  },true)
  canvas.addEventListener('pointermove',e=>{
    const prev=touch.get(e.pointerId)
    if(!prev||!active)return
-   if(tap&&Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)>6)tap=null
-   if(touch.size===1)pan(e.clientX-prev.clientX,e.clientY-prev.clientY)
-   else if(!close){
+   if(tap&&Math.hypot(tap.clientX-e.clientX,tap.clientY-e.clientY)<=7)return
+   tap=null
+   if(touch.size===1)move(prev.clientX,prev.clientY,e.clientX,e.clientY)
+   else if(touch.size===2&&!close){
      const other=[...touch.values()].find(t=>t.pointerId!==e.pointerId)
      const gap=p=>Math.max(9,Math.hypot(p.clientX-other.clientX,p.clientY-other.clientY))
-     zoomBy(gap(e)/gap(prev))
+     const mid=p=>[(p.clientX+other.clientX)/2,(p.clientY+other.clientY)/2]
+     move(...mid(prev),...mid(e),gap(e)/gap(prev))
    }
    touch.set(e.pointerId,e)
  })
  for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{
    if(!touch.delete(e.pointerId))return
-   if(tap&&type==='pointerup'&&!close){
-     let closest=-1,best=bound(innerHeight*42/distance*.13,19,45)
-     for(let i=0;i<sites().length;i++){
-       const [u,v]=projectSite(i),d=Math.hypot(e.clientX-u,e.clientY-v-10)
-       if(d<best){best=d;closest=i}
-     }
-     if(closest>=0)select(closest)
-   }
+   const start=tap
    tap=null
+   if(!start||type!=='pointerup'||close||e.timeStamp-start.timeStamp>600||
+      Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>7)return
+   const label=pinsList.indexOf(start.target.closest('button'))
+   if(label>=0){select(label);return}
+   let closest=-1,best=bound(innerHeight*42/viewDistance()*.13,19,39)
+   for(let i=0;i<sites().length;i++){
+     const [u,v]=projectSite(i),d=Math.hypot(e.clientX-u,e.clientY-v-6)
+     if(d<best){best=d;closest=i}
+   }
+   if(closest>=0)select(closest)
  })
  window.addEventListener('keydown',e=>{
    if(!active||e.key!=='Escape')return
-   if(!menu.hidden)showMenu(false)
+   if(rec)cancelSpeech()
+   else if(!menu.hidden)showMenu(false)
+   else if(close){toggle(false);panel()}
+   else if(selected>=0)focus(area)
    else reset()
  })
  function draw(t){
@@ -233,14 +278,14 @@ export function lakeView(m,render,go){
    m.lakeWalk.position.set(u,.995+.04*Math.cos(t*11),2.1+u*.073)
    cam.aspect=innerWidth/innerHeight
    cam.fov=close?59:32
-   distance=Math.max(225,Math.min(area<0?750:315,359/cam.aspect+49))/zoom
+   const distance=viewDistance()
    if(close){
      cam.position.set(4+1.28*Math.sin(.13*t),1.31+.046*Math.sin(t),11.5)
      cam.lookAt(cam.position.x+12*Math.sin(yaw+.49),2.11,11.5-12*Math.cos(yaw+.49))
      scene.fog.near=6;scene.fog.far=83
    }else{
-     const tilt=area>=0?.98:.74-.23*(zoom-1)/4
-     const y=area>=0?Math.max(3,m.lakeRelief.userData.height(x,z)+2):3
+     const tilt=viewTilt()
+     const y=targetHeight()
      cam.position.set(x,y+distance*Math.sin(tilt),z+distance*Math.cos(tilt))
      cam.lookAt(x,y,z)
      scene.fog.near=distance-8;scene.fog.far=distance+108
@@ -254,17 +299,19 @@ export function lakeView(m,render,go){
      for(const i of order){
        const [u,v]=projectSite(i)
        const b=pinsList[i],w=area<0?90:83
-       b.hidden=true
-       if(!pins&&sites()[i][3]==null)continue
-       if(u<-5||v<16||u>innerWidth+5||v>innerHeight-28)continue
+       if((!pins&&sites()[i][3]==null)||u<-5||v<16||u>innerWidth+5||v>innerHeight-28){
+         b.hidden=true;continue
+       }
+       let placed=false
        for(const dy of [-19,20,-57,58,-94,95]){
          const px=bound(u,50,innerWidth-53),py=v+dy
          const narrow=innerWidth<=600&&innerHeight>=580
          if(py<28||py>innerHeight-(narrow?170:99)||px<315&&py<(area<0?108:165)||!narrow&&px>innerWidth-107&&Math.abs(py-innerHeight/2)<145)continue
          if(shown.some(([a,h])=>Math.abs(a-px)<w+6&&Math.abs(h-py)<37))continue
          b.style.left=px+'px';b.style.top=py+'px'
-         b.hidden=false;shown.push([px,py]);break
+         placed=true;shown.push([px,py]);break
        }
+       b.hidden=!placed
      }
    }
    render.render(scene,cam)
@@ -273,7 +320,7 @@ export function lakeView(m,render,go){
    active=on;overlay.hidden=!on;showMenu(false);touch.clear();tap=null
    document.body.classList.toggle('onLake',on)
    document.body.classList.toggle('afloat',close&&on)
-   if(!on){rec?.abort();hint('')}
+   if(!on)cancelSpeech()
    else panel()
  }
  return {draw,show}

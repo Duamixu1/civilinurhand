@@ -49,8 +49,88 @@ body:not(.in):not(.east) #story{width:max-content;max-width:96%;left:50%;transfo
 @media(max-width:480px){#mapbar button:not(#listen){padding:9px;gap:4px;font-size:14px}#mapbar{gap:5px}.onLake h1{font-size:28px}#locale{font-size:14px;top:calc(4% + 60px)}}
 @media(max-width:600px) and (min-height:580px){#zoom{right:50%;top:auto;bottom:calc(4% + 63px);display:flex;transform:translateX(50%)}#places{z-index:2}#pins button{font-size:12px;min-height:28px;padding:5px}#locale{background:#fffef0d6;border-radius:5px;padding:3px 6px}#locale:empty{display:none}}
 @media(max-width:600px) and (min-height:580px){#places{bottom:calc(4% + 118px)}#heard{bottom:calc(4% + 288px)}}
+:root{
+ --top:max(4vh,env(safe-area-inset-top),12px);
+ --bottom:max(4vh,calc(env(safe-area-inset-bottom) + 8px));
+ --left:max(4vw,calc(env(safe-area-inset-left) + 8px));
+ --right:max(4vw,calc(env(safe-area-inset-right) + 8px))
+}
+body{overscroll-behavior:none;-webkit-touch-callout:none}
+button{-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.48;cursor:default}
+button:disabled:hover{outline:0}
+nav{top:var(--top);right:var(--right);align-items:center}
+nav #backLake{position:static;padding:9px 14px}
+header,.south header,#locale{left:var(--left)}
+header,.south header,#views{top:var(--top)}
+#locale{top:calc(var(--top) + 75px)}
+footer,#mapbar{bottom:var(--bottom)}
+#zoom{right:var(--right)}
+#places{bottom:calc(var(--bottom) + 58px)}
+#heard{bottom:calc(var(--bottom) + 226px);white-space:nowrap}
+#market{bottom:calc(var(--bottom) + 96px)}
+#story,.east #story{bottom:calc(var(--bottom) + 58px)}
+#market,#story{pointer-events:none}
+#veil{z-index:8}
+.changing #veil{pointer-events:auto}
+#restart{color:#1b473d;background:#fffdf2;padding:22px;border-radius:8px;border:1px solid #52655540;box-shadow:0 10px 50px #102e3147}
+#restart::backdrop{background:#112c2f75}
+#restart h2{margin:0 0 8px;font-size:21px}
+#restart p{margin:0 0 20px;line-height:1.6}
+#restart div{display:flex;gap:8px;justify-content:flex-end}
+#restart button{border-radius:6px;padding:10px 16px;font-weight:bold}
+#keep{background:#154b40;color:#fffdf2}
+#again{color:#ac3c29}
+@media(max-width:920px) and (min-height:551px){
+ #views{top:calc(var(--top) + 70px)}
+ nav #backLake svg{display:none}
+}
+@media(max-width:600px){
+ nav #backLake{padding:8px 11px}
+ #locale{top:calc(var(--top) + 62px)}
+ #pins button{min-height:34px}
+ #mapbar button:not(#listen){padding:9px 11px}
+}
+@media(max-width:600px) and (min-height:580px){
+ #zoom{right:50%;bottom:calc(var(--bottom) + 58px)}
+ #places{bottom:calc(var(--bottom) + 114px)}
+ #heard{bottom:calc(var(--bottom) + 277px)}
+}
+@media(max-width:365px){
+ #mapbar button:not(#listen){padding:7px}
+ nav #backLake{padding:7px}
+ h1,.south h1{font-size:17px}
+ #views button{min-width:60px;padding:6px}
+}
+@media(max-height:550px){
+ header,.south header{background:#fffdf2ed;border-radius:6px;padding:6px 10px}
+ .in header{background:#153c32d6}
+ .onLake header{background:transparent;padding:0}
+ .onLake h1{font-size:24px}
+ #locale{top:calc(var(--top) + 37px);width:202px;font-size:13px;line-height:1.5;background:#fffef0dc;border-radius:5px;padding:4px 7px}
+ #locale:empty{display:none}
+ #views{padding:2px}
+ #views button{font-size:14px;min-width:48px;min-height:36px}
+ nav{gap:5px}
+ nav button,#zoom button{min-width:40px;min-height:40px;padding:8px}
+ #zoom{gap:5px}
+ nav #backLake{font-size:14px;padding:7px 10px}
+ #story,.east #story{display:block;bottom:calc(var(--bottom) + 48px);font-size:14px}
+ #market{bottom:calc(var(--bottom) + 81px);font-size:13px;padding:4px 9px}
+ footer button{min-height:42px}
+ .south footer button{width:85px}
+}
+@media(max-height:550px) and (max-width:779px){
+ #views{top:calc(var(--top) + 48px)}
+}
+@media(max-height:550px) and (max-width:650px){
+ .south footer button{width:72px}
+}
 </style>
 <body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><button id="backLake" title="回到西湖"></button>
 <div id="lakeUI"><div id="locale"></div><div id="pins" hidden></div><div id="zoom"></div><div id="mapbar"></div>
 <div id="places" hidden></div><div id="heard" role="status"></div></div>
+<dialog id="restart" aria-labelledby="restartTitle"><h2 id="restartTitle">重新开局？</h2>
+<p>本局的桥、送货和出餐进度都会清空。</p>
+<div><button id="keep" autofocus>继续这一局</button><button id="again">重新开局</button></div></dialog>
 <script>/*bundle*/</script></body></html>
