@@ -1,0 +1,24 @@
+.DS_Store
+.idea/
+*.iml
+*.apk
+*.aab
+*.jks
+*.keystore
+*.tar.gz
+.env
+.env.*
+local.properties
+keystore.properties
+
+# Keep the selected in-game views. Other test captures stay local.
+多神联机/河湾磨坊/proof/*.png
+!多神联机/河湾磨坊/proof/全镇1280.png
+!多神联机/河湾磨坊/proof/东街1280.png
+!多神联机/河湾磨坊/proof/东街近景.png
+!多神联机/河湾磨坊/proof/出餐390.png
+!多神联机/河湾磨坊/proof/桥1280.png
+!多神联机/河湾磨坊/proof/磨坊1280.png
+!多神联机/河湾磨坊/proof/PICO全镇.png
+!多神联机/河湾磨坊/proof/PICO东街.png
+!多神联机/河湾磨坊/proof/PICO早市.png

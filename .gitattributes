@@ -1,0 +1,6 @@
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+*.glb binary
+*.jar binary
+*.png binary
+多神联机/河湾磨坊/河湾磨坊.html -text linguist-generated=true

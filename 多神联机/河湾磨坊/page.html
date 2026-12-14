@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>河湾磨坊 · 掌上文明</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}body{margin:0;background:#d4e7df;color:#174036;font:16px "Songti SC","STSong",serif;overflow:hidden}canvas{position:fixed;inset:0;touch-action:none;cursor:grab}header,nav,footer,#story,#veil,#action{position:fixed}header{top:4%;left:4%;pointer-events:none}h1{font-size:34px;margin:0;font-weight:900}small{display:flex;align-items:center;gap:8px;font:bold 13px system-ui;margin-bottom:5px}small:before{content:"";width:21px;height:3px;background:#bc492e}nav{right:4%;top:4%;display:flex;gap:8px}button{font:inherit;cursor:pointer;touch-action:none;border:1px solid #37584731;box-shadow:0 4px 12px #17372c15;background:#fffff3ed;color:#164338;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px;border-radius:50%;min-width:44px;min-height:44px}button:hover,button:focus-visible{background:white;outline:2px solid #cc7649}button:active{transform:scale(.95)}button[hidden]{display:none}svg{width:21px;height:21px}footer{bottom:4%;left:50%;transform:translateX(-50%);display:flex;gap:9px}footer button{border-radius:7px;white-space:nowrap;padding:11px 18px;font-weight:bold}footer button:first-child,#action{background:#164b40;color:#fff9db}#story{bottom:calc(4% + 62px);width:100%;text-align:center;font-size:17px;font-weight:bold;pointer-events:none;text-shadow:0 0 4px #fff,0 0 12px white}#action{transform:translate(-50%,-50%);border:2px solid #fff8ce;box-shadow:0 3px 10px #19190055}#veil{inset:0;background:#fbf9ea;pointer-events:none;opacity:0;transition:opacity .23s}.in header,.in #story{color:#fff8dd;text-shadow:0 1px 4px #302618,0 1px 14px #301000}
+@media(max-width:650px){h1{font-size:24px}footer button{padding:10px;font-size:14px}footer{gap:5px}nav{gap:5px}#story{font-size:15px}button{padding:8px;min-width:40px;min-height:40px}}
+@media(max-height:550px){#story{display:none}h1{font-size:22px}footer button{font-size:14px;padding:7px 10px}}
+#views{display:flex;position:fixed;top:4%;left:50%;transform:translateX(-50%);background:#fffdf2e0;border:1px solid #31574e26;padding:3px;border-radius:8px;box-shadow:0 3px 8px #35554510}
+#views button{font-weight:bold;min-width:75px;min-height:38px;border-radius:5px;border:none;background:transparent;box-shadow:none;padding:7px 12px}
+#views [aria-pressed=true]{color:#fffce3;background:#195447}
+#market{position:fixed;bottom:calc(4% + 94px);left:50%;transform:translateX(-50%);text-align:center;font-weight:bold;color:#1b473d;background:#fffff2ed;border-radius:6px;padding:5px 10px;white-space:nowrap;font-size:14px}
+#tea[aria-pressed=true],#tofu[aria-pressed=true]{color:white;background:#ae3926}
+#tofu[aria-pressed=true]{background:#276881}
+#tea,#tofu{min-width:115px}
+.east #story{left:50%;transform:translateX(-50%);width:max-content;max-width:96%;bottom:calc(4% + 58px);background:#fffff2ed;border-radius:6px;padding:4px 12px}
+@media(max-width:380px){#tea,#tofu{min-width:0}footer button{padding:8px;gap:4px}}
+.in #views{display:none}
+@media(max-width:770px){#views{top:calc(4% + 66px)}#views button{min-width:72px;font-size:14px}}
+@media(max-height:550px){#views{top:3%}#views button{min-width:50px;padding:6px}#market{bottom:calc(4% + 45px)}header small{display:none}}
+</style>
+<body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><script>/*bundle*/</script></body></html>

@@ -1,0 +1,261 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {Hand,RotateCcw,Focus,VolumeX,Volume2,Footprints,Hammer,DoorOpen,ArrowLeft,RefreshCw,createElement} from 'lucide'
+import {models} from './art.mjs'
+import {Mill} from './play.js'
+import {names} from './market.js'
+import {Soup,Package,HandHelping} from 'lucide'
+const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
+const render=new T.WebGLRenderer({canvas,antialias:true})
+render.shadowMap.enabled=true;render.shadowMap.type=T.PCFSoftShadowMap
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(37,1,.08,440)
+const ctrl=new OrbitControls(cam,canvas)
+ctrl.enableDamping=true;ctrl.enablePan=false;ctrl.maxPolarAngle=1.52;ctrl.minPolarAngle=.09
+const m=models(),v=(...p)=>new T.Vector3(...p)
+for(const part of Object.values(m)){scene.add(part);part.receiveShadow=part.castShadow=true}
+const sun=new T.DirectionalLight(0xffebcb,2.35)
+sun.position.set(-32,60,26);sun.castShadow=true
+Object.assign(sun.shadow.camera,{left:-60,right:72,top:72,bottom:-60,near:1,far:180})
+sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.026;sun.shadow.bias=-.00018;sun.shadow.radius=3
+scene.add(new T.HemisphereLight(0xfff8e4,0xc3cfdf,1.83),sun)
+scene.background=new T.Color(0xd9eae1)
+const ground=new T.Mesh(new T.PlaneGeometry(500,500),new T.ShadowMaterial({opacity:.18}))
+ground.rotation.x=-Math.PI/2;ground.position.y=-5.33;ground.receiveShadow=true;scene.add(ground)
+const boards=Array.from({length:9},(_,i)=>{const b=m.board.clone();scene.add(b);b.position.set(i-4,.22,10);return b})
+m.board.visible=false;m.knot.position.set(0,.18,11.7)
+const person=new T.Group()
+const wagon=new T.Group()
+scene.add(wagon);wagon.add(m.cart,m.wheels,m.jar)
+m.wheels.position.set(0,.82,2.63)
+m.sign.position.set(34,1.29,3.7)
+function animateMarket(q,t){
+ wagon.position.set(q.x-2.63*Math.sin(q.yaw),.22,q.z-2.63*Math.cos(q.yaw))
+ wagon.rotation.y=q.yaw;m.wheels.rotation.x=q.roll;m.jar.visible=q.loaded
+ m.sign.rotation.y=q.next?1.292:2.18
+ const simmer=q.waiting[0]>0
+ m.cook.position.set(45.26,.23,-5.1)
+ m.cook.rotation.y=-.644+(simmer?.23*Math.sin(t*4.3):.021*Math.sin(t*1.7))
+ m.cook.rotation.x=.021*Math.cos(t*3)
+ m.maker.position.set(55,.38,7.87)
+ m.maker.rotation.x=.067+(q.waiting[1]?.046*Math.sin(6*t):.013*Math.cos(2*t))
+ for(let i=0;i<2;i++){
+   const x=i?55:44,z=i?12:-1,out=q.leave[i]
+   const guest=i?m.buyer:m.guest,food=i?m.parcel:m.cup
+   const d=1-Math.abs(1-out*.4),dx=i?-6:-4,dz=i?3:5
+   guest.position.set(x-3.8+dx*d,.21+.13*Math.abs(Math.sin(13*t))*Math.min(1,d*8),z+(i?1.5:.52)+dz*d)
+   guest.rotation.y=out>2.5?Math.atan2(dx,dz):out?Math.atan2(-dx,-dz):2.62
+   food.visible=out>2.5
+   food.position.copy(guest.position).add(v(Math.sin(guest.rotation.y),2.11,Math.cos(guest.rotation.y)))
+ }
+ m.hot.visible=m.steam.visible=q.waiting[0]>0||q.leave[0]>3.5
+ m.hot.position.set(44,3.32,-3.42)
+ m.steam.position.set(44+.13*Math.sin(3*t),3.58+.21*Math.sin(4*t),-3.42)
+ const lift=q.waiting[1]?(1-q.work[1])*(.48+.11*Math.cos(6*t)):0
+ m.press.position.set(55,3.19+lift,9.58)
+ m.curds.visible=q.waiting[1]>0||q.leave[1]>2.5;m.curds.position.set(55,2.94,9.58)
+}
+scene.add(person);person.add(m.porter,m.load,m.legA,m.legB)
+m.porter.add(m.porterEyes);m.master.add(m.masterEyes)
+for(const eyes of [m.porterEyes,m.masterEyes])eyes.position.set(0,3.35,.684)
+m.load.position.x=-.37
+m.legA.position.set(-.31,1.29,0);m.legB.position.set(.31,1.29,0)
+m.wheel.position.set(6,2.32,.1);m.wheel.scale.setScalar(.77);m.bag.position.set(22.4,1,-.9)
+m.stand.position.set(19,.18,-2);m.grind.position.copy(m.stand.position);m.flow.position.set(16.56,1.62,-.55)
+m.bell.position.set(14,4.6,2)
+const palm=new T.Group()
+scene.add(palm)
+function digit(x,z,w,d,y=.09){
+ let a=new T.Mesh(new T.SphereGeometry(1,22,12),new T.MeshStandardMaterial({color:0xf6b277}))
+ a.scale.set(w,.43,d);a.position.set(x,y,z);palm.add(a)
+}
+digit(1,10,4.8,3.7)
+for(let i=0;i<4;i++)digit(-3.1,7.7+i*1.5,[3,3.6,3.4,2.5][i],.83)
+digit(.9,6.95,2.9,1)
+function icon(id,name,label=''){let e=$(id); e.replaceChildren(createElement(name),label);e.setAttribute('aria-label',label||e.title)}
+icon('sound',VolumeX);icon('home',Focus);icon('reset',RotateCcw)
+let g=new Mill(),last=performance.now(),mode='',start=0,preview=0,hold=false,busy=false,ac,enabled=false
+let zone=0
+document.querySelector('nav').insertAdjacentHTML('afterend','<div id="views" role="group" aria-label="街区"><button id="town">全镇</button><button id="river">河湾</button><button id="east">东街</button></div><div id="market" hidden></div>')
+document.querySelector('footer').insertAdjacentHTML('beforeend','<button id="tea" title="下一车送豆浆摊"></button><button id="tofu" title="下一车送豆腐铺"></button><button id="help" title="帮摊主出餐" hidden></button>')
+const tabs=['town','river','east']
+for(const [i,id] of tabs.entries())$(id).onclick=()=>{zone=i;stop();updateUI();home()}
+icon('tea',Soup,'豆浆摊');icon('tofu',Package,'豆腐铺')
+function route(i){g.market.choose(i);tone(i?415:523)}
+$('tea').onclick=()=>route(0);$('tofu').onclick=()=>route(1)
+function order(i){if(g.market.waiting[i]){g.market.help(i);tone(670)}else route(i)}
+$('help').onclick=()=>order(g.market.waiting[0]?0:1)
+function tone(f,t=.15){
+ if(!enabled)return
+ const o=ac.createOscillator(),a=ac.createGain()
+ o.type='sine';o.frequency.value=f;a.gain.value=.07;a.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+t)
+ o.connect(a);a.connect(ac.destination);o.start();o.stop(ac.currentTime+t)
+}
+$('sound').onclick=()=>{
+ ac??=new AudioContext();ac.resume();enabled=!enabled
+ $('sound').title=enabled?'关闭声音':'开启声音';icon('sound',enabled?Volume2:VolumeX);tone(560,.45)
+}
+function home(){
+ const a=innerWidth/innerHeight
+ cam.aspect=a;cam.updateProjectionMatrix()
+ const d=g.inside?10:zone===0?Math.max(111,188/a):zone===1?Math.max(97,123/a):Math.max(82,77/a)
+ cam.fov=g.inside?Math.min(86,Math.max(38,43/a)):37;cam.updateProjectionMatrix()
+ ctrl.enableRotate=ctrl.enableZoom=!g.inside
+ ctrl.target.set(...(g.inside?[18.88,2.42,-2.1]:zone===0?[18,.6,0]:zone===2?[49,1.5,4]:[0,.3,0]))
+ ctrl.minDistance=g.inside?4:28;ctrl.maxDistance=g.inside?Math.max(9,d):Math.max(d*1.75,130)
+ cam.position.copy(ctrl.target).addScaledVector(g.inside?v(.03,.38,.924):zone===2?v(-.13,.546,.828):v(-.14,.62,.773),d)
+ ctrl.update()
+}
+onresize=()=>{render.setPixelRatio(Math.min(devicePixelRatio,2));render.setSize(innerWidth,innerHeight);home()}
+onresize()
+function updateUI(){
+ document.body.classList.toggle('in',g.inside)
+ for(const [i,id] of tabs.entries())$(id).setAttribute('aria-pressed',String(i===zone))
+ const east=zone===2&&!g.inside
+ document.body.classList.toggle('east',east)
+ for(const id of ['market','tea','tofu'])$(id).hidden=!east
+ if(!east)$('help').hidden=true
+ document.querySelector('h1').textContent=east?'东街早市':'河湾磨坊'
+ icon('palm',g.inside?RefreshCw:Hand,g.inside?'推磨':'借手')
+ icon('build',g.bridge?Hammer:Footprints,g.bridge?'拆桥':'铺桥')
+ $('build').hidden=g.inside||east;$('palm').hidden=east||g.bridge&&!g.inside
+ $('enter').hidden=east
+ icon('enter',g.inside?ArrowLeft:DoorOpen,g.inside?'回河湾':'进磨坊')
+ icon('action',g.inside?RefreshCw:DoorOpen)
+ $('action').title=g.inside?'一起推磨':'进磨坊'
+ $('action').setAttribute('aria-label',$('action').title)
+ $('palm').title=g.inside?'按住推磨':'按住借手'
+ $('build').title=g.bridge?'捏起桥板':'从一侧桥头划到另一侧，或点此铺桥'
+}
+function enter(){
+ if(busy)return;busy=true;tone(523,.4);$('veil').style.opacity=1
+ setTimeout(()=>{stop();g.inside=!g.inside;updateUI();home();$('veil').style.opacity=0;busy=false},245)
+}
+function bridge(){g.bridge?g.remove():g.lay();tone(320);updateUI()}
+function stop(){g.palm=false;hold=false;mode='';preview=0;ctrl.enabled=true}
+$('build').onclick=bridge;$('enter').onclick=enter;$('home').onclick=home
+$('reset').onclick=()=>{g=new Mill();stop();updateUI();home()}
+function lend(e){e.currentTarget.setPointerCapture(e.pointerId);if(g.inside)hold=true;else g.palm=true}
+$('palm').onpointerdown=lend
+$('action').onpointerdown=e=>{if(g.inside)lend(e);else enter()}
+$('palm').onkeydown=e=>{if(e.code==='Space'||e.code==='Enter'){if(g.inside)hold=true;else g.palm=true}}
+window.addEventListener('keyup',stop);window.addEventListener('blur',stop)
+const pointer=new T.Raycaster()
+let stallTap=null
+function stallAtPointer(){
+ const hit=pointer.intersectObjects([m.street,m.cook,m.maker,m.press],false)[0]
+ if(!hit)return -1
+ const {x,z}=hit.point
+ if(x>=36&&x<48.6&&z>=-10.4&&z<=0)return 0
+ if(x>=48.6&&x<=64.7&&z>=.9&&z<=12)return 1
+ return -1
+}
+function point(e){
+ pointer.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam)
+ return pointer.ray.intersectPlane(new T.Plane(v(0,1,0),g.inside?-2.8:-.39),v())||v(100,0,0)
+}
+canvas.addEventListener('pointerdown',e=>{
+ stallTap=null
+ const p=point(e)
+ const stall=!g.inside&&e.isPrimary?stallAtPointer():-1
+ if(g.inside){mode='push';start=e.clientX;g.push(.28)}
+ else if(stall>=0){
+   stallTap={stall,x:e.clientX,y:e.clientY,id:e.pointerId}
+   return
+ }
+ else if(Math.abs(p.z-10)<3.5&&Math.abs(p.x)<9){
+   if(g.bridge)bridge()
+   else if(Math.abs(p.x)<3){g.palm=true;mode='palm'}
+   else{mode='draw';start=Math.sign(p.x)}
+ }else if(p.x>11&&p.x<27&&p.z>-10&&p.z<3){enter();return}
+ else if(p.x>=31&&p.x<38&&p.z>0&&p.z<9){mode='route';route(1-g.market.next)}
+ else return
+ e.stopImmediatePropagation();ctrl.enabled=false;canvas.setPointerCapture(e.pointerId)
+},true)
+canvas.addEventListener('pointermove',e=>{
+ if(stallTap&&Math.hypot(e.clientX-stallTap.x,e.clientY-stallTap.y)>8)stallTap=null
+ if(mode==='route'){
+   const p=point(e)
+   if(p.x>39&&p.z<3)g.market.choose(0)
+   if(p.x>39&&p.z>8)g.market.choose(1)
+ }
+ if(mode==='draw'){
+   const p=point(e)
+   if(Math.abs(p.z-10)>4)return
+   preview=Math.max(0,Math.min(9,Math.round(4.5-p.x*start)))
+   if(preview===9){g.lay();g.boards=9;mode='';preview=0;updateUI();tone(420)}
+ }
+ if(mode==='push'){g.push((e.clientX-start)/60);start=e.clientX}
+})
+for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{
+ const tap=stallTap
+ stallTap=null;stop()
+ if(ev==='pointerup'&&tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8){
+   if(zone===2)order(tap.stall)
+   else{zone=2;updateUI();home()}
+ }
+})
+function draw(now){
+ const dt=Math.min(.07,(now-last)*.001);last=now
+ const old=g.bridge,spin=g.angle
+ if(hold)g.push(dt*2.4)
+ g.tick(dt);if(old!==g.bridge)updateUI()
+ const q=g.market
+ animateMarket(q,g.time)
+ const east=!g.inside&&zone===2
+ if(east){
+   $('tea').setAttribute('aria-pressed',String(q.next===0))
+   $('tofu').setAttribute('aria-pressed',String(q.next===1))
+   const job=q.waiting[0]?'煮浆':q.waiting[1]?'压板':''
+   $('help').hidden=!job
+   if(job&&$('help').textContent!==job)icon('help',HandHelping,job)
+   $('market').textContent='热浆 '+q.done[0]+' 碗　豆腐 '+q.done[1]+' 份　下一车 → '+names[q.next]
+ }
+ if(g.inside&&Math.floor(spin*2)!==Math.floor(g.angle*2))tone(130+Math.random()*22,.23)
+ const t=g.time,w=Math.sin(g.steps),rest=['sit','rest','wait'].includes(g.phase)
+ m.wheel.rotation.z=.48*t;m.water.position.z=1.7*Math.sin(t*.69)
+ m.spray.position.set(5.53,-1.4+.14*Math.sin(8*t),.18)
+ m.spray.rotation.y=-t*1.86
+ m.petals.position.set(-1.6+1.3*Math.sin(.58*t),-1.32,(t*1.72+17)%38-20)
+ m.grind.rotation.y=g.angle
+ m.grip.position.copy(m.stand.position);m.grip.rotation.y=.45*Math.sin(g.angle)
+ m.masterEyes.scale.y=.12+.88*Math.min(1,Math.abs(t%4.3-2.2)*11)
+ m.porterEyes.scale.y=.12+.88*Math.min(1,Math.abs(t%3.5-1.3)*10)
+ const px=.375*Math.cos(g.angle),pz=-.375*Math.sin(g.angle)
+ const radial=(px-pz)*Math.SQRT1_2
+ const reach=(radial+Math.sqrt(2.92**2-.375**2+radial**2))*Math.SQRT1_2
+ m.link.position.set(19+px,3.59,-2+pz)
+ m.link.rotation.y=Math.atan2(reach-px,-reach-pz)
+ m.master.position.set(19+reach+.6364,.34,-2-reach-.6364)
+ m.boots.position.set(21.70,.34,-4.70)
+ m.master.rotation.y=m.boots.rotation.y=-Math.PI/4
+ m.beans.position.set(19,.18-.045*g.filled,-2)
+ m.beans.rotation.y=g.angle
+ m.beans.visible=m.flow.visible=g.stock>0
+ m.milk.visible=g.filled>.001
+ m.milk.position.set(16.56,1.46,-.55);m.milk.scale.setScalar(.22+.78*Math.sqrt(g.filled))
+ m.flow.scale.x=m.flow.scale.z=1+.55*g.power
+ m.bag.visible=g.delivered>0&&g.stock>0
+ person.position.set(g.x,g.y+(rest?0:Math.abs(w)*.14),g.z);person.rotation.y=g.yaw
+ m.porter.rotation.x=g.phase==='sit'?-.3:g.phase==='wait'?.15*Math.cos(t*4):.065
+ m.porter.position.y=g.phase==='sit'?-.68:0
+ m.legA.rotation.x=g.phase==='sit'?-1.36:rest?-.53*Math.sin(6*g.test):w*.55
+ m.legB.rotation.x=g.phase==='sit'?-1.36:rest?0:-w*.55
+ m.load.visible=g.dir===1&&g.phase!=='rest'
+ m.load.rotation.x=.053*Math.sin(g.steps+.3);m.load.position.y=m.porter.position.y-(g.phase==='drop'&&g.dir===1?.64*Math.max(0,5-g.z):0)
+ boards.forEach((b,i)=>{b.visible=g.bridge?i<g.boards:(start===1?8-i:i)<preview})
+ m.knot.visible=g.boards>=9;palm.visible=g.palm&&!g.bridge
+ const text=east?(q.leave[0]>3?'热浆好了，当心烫！':q.leave[1]>3?'豆腐出锅，趁热带走。':q.waiting[0]?'朱伞下炉火正旺，浆快开了。':q.waiting[1]?'檐下，师傅正压豆腐。':q.loaded?'这一车去'+names[q.to]:q.active?'空车回磨坊了。':!g.stock?'磨坊在等下一担豆。':'磨坊出浆 · '+Math.floor(g.filled*100)+'%'):
+ g.inside?(g.stock?'已磨 '+g.cups+' 碗  ·  这碗 '+Math.floor(g.filled*100)+'%':'豆子用完了，等下一担。'):
+ !g.stock&&g.phase==='wait'?'磨坊等着这担豆，搭把手？':
+ g.pending?'等我走完这几步！':g.phase==='sit'||g.phase==='rescue'?'哎哟，差点把豆子撒了。':
+ g.phase==='cross'&&!g.bridge?'慢些，篮子还在后头呢。':g.phase==='wait'&&!g.bridge?'桥缺一截，借只手？':
+ ['bank','detour','arch','return'].includes(g.phase)?'走远桥，正好吹吹风。':g.delivered?'送到 '+g.delivered+' 担  ·  磨好 '+g.cups+' 碗':'天刚亮，第一担黄豆出发了。'
+ if($('story').textContent!==text)$('story').textContent=text
+ if(!g.inside)ctrl.update()
+ const p=(g.inside?v(19,2.45,.52):v(19,6.4,2.2)).project(cam)
+ const x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2
+ $('action').hidden=east||x<30||x>innerWidth-30||y<87||y>innerHeight-127||p.z>1
+ $('action').style.left=x+'px';$('action').style.top=y+'px'
+ render.render(scene,cam);requestAnimationFrame(draw)
+}
+updateUI();requestAnimationFrame(draw)
