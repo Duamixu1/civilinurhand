@@ -3,6 +3,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {Hand,RotateCcw,Focus,VolumeX,Volume2,Footprints,Hammer,DoorOpen,ArrowLeft,RefreshCw,createElement} from 'lucide'
 import {models} from './art.mjs'
 import {Mill} from './play.js'
+import {lakeView,destinations} from './lake-view.js'
 import {names} from './market.js'
 import {southView} from './south-view.js'
 import {Ship,Scale,Flame,Leaf} from 'lucide'
@@ -14,7 +15,10 @@ const scene=new T.Scene(),cam=new T.PerspectiveCamera(37,1,.08,440)
 const ctrl=new OrbitControls(cam,canvas)
 ctrl.enableDamping=true;ctrl.enablePan=false;ctrl.maxPolarAngle=1.52;ctrl.minPolarAngle=.09
 const m=models(),v=(...p)=>new T.Vector3(...p)
-for(const part of Object.values(m)){scene.add(part);part.receiveShadow=part.castShadow=true}
+for(const [name,part] of Object.entries(m)){
+ if(name.startsWith('lake'))continue
+ scene.add(part);part.receiveShadow=part.castShadow=true
+}
 const sun=new T.DirectionalLight(0xffebcb,2.35)
 sun.position.set(-32,60,26);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-72,right:105,top:85,bottom:-93,near:1,far:180})
@@ -81,6 +85,24 @@ document.querySelector('nav').insertAdjacentHTML('afterend','<div id="views" rol
 document.querySelector('footer').insertAdjacentHTML('beforeend','<button id="tea" title="下一车送豆浆摊"></button><button id="tofu" title="下一车送豆腐铺"></button><button id="help" title="帮摊主出餐" hidden></button>')
 const tabs=['town','river','east','south']
 let spot=-1
+let overview=true
+const lake=lakeView(m,render,visit)
+function visit(i){
+ if(busy)return
+ busy=true;stallTap=null;stop()
+ $('veil').style.opacity=1
+ setTimeout(()=>{
+   overview=i<0
+   g.inside=i===1
+   zone=overview||i===8?0:i<2?1:i<4?2:3
+   spot=zone===3?i-4:zone===2?i-2:-1
+   ctrl.enabled=!overview
+   updateUI();lake.show(overview);home()
+   $('veil').style.opacity=0;busy=false
+ },230)
+}
+icon('backLake',ArrowLeft,'西湖')
+$('backLake').onclick=()=>visit(-1)
 $('views').insertAdjacentHTML('beforeend','<button id="south">南埠</button>')
 document.querySelector('footer').insertAdjacentHTML('beforeend','<button id="boat" title="摇橹，靠岸后托起两篓货"></button><button id="fair" title="换一筐先送"></button><button id="inn" title="酒楼扇火，没到货就先送鱼"></button><button id="cha" title="茶馆点茶，没到货就先送茶"></button>')
 const points=['boat','fair','inn','cha']
@@ -113,13 +135,15 @@ function home(){
  const a=innerWidth/innerHeight
  cam.aspect=a;cam.updateProjectionMatrix()
  const south=zone===3&&spot>=0
- const d=g.inside?10:zone===0?Math.max(148,189/a):zone===1?Math.max(97,123/a):zone===2?Math.max(82,77/a):south?Math.max(spot===2?63:47,53/a):Math.max(90,188/a)
+ const stall=zone===2&&spot>=0
+ const d=g.inside?10:stall?Math.max(32,26/a):zone===0?Math.max(148,189/a):zone===1?Math.max(97,123/a):zone===2?Math.max(82,77/a):south?Math.max(spot===2?63:47,53/a):Math.max(90,188/a)
  cam.far=Math.max(440,1.75*d+130)
  cam.fov=g.inside?Math.min(86,Math.max(38,43/a)):37;cam.updateProjectionMatrix()
  ctrl.enableRotate=ctrl.enableZoom=!g.inside
  const places=[[2,0,30],[14,1,35],[41,4,37],[-19,2,37]]
  ctrl.target.set(...(g.inside?[18.88,2.42,-2.1]:zone===0?[18,.6,18]:zone===2?[49,1.5,4]:zone===3?(south?places[spot]:[16,1,34]):[0,.3,0]))
- ctrl.minDistance=g.inside?4:28;ctrl.maxDistance=g.inside?Math.max(9,d):Math.max(d*1.75,130)
+ if(stall)ctrl.target.set(...(spot?[55,3.7,8.8]:[44,3,-3.5]))
+ ctrl.minDistance=g.inside?4:stall?16:28;ctrl.maxDistance=g.inside?Math.max(9,d):Math.max(d*1.75,130)
  cam.position.copy(ctrl.target).addScaledVector(g.inside?v(.03,.38,.924):zone===2?v(-.13,.546,.828):zone===3?(spot===0?v(.19,.79,.583):v(-.125,.54,.83)):v(-.14,.62,.773),d)
  ctrl.update()
 }
@@ -136,7 +160,7 @@ function updateUI(){
  $('market').hidden=!east&&!south
  for(const id of points)$(id).hidden=!south
  if(!east)$('help').hidden=true
- document.querySelector('h1').textContent=east?'东街早市':south?'南埠水市':'河湾磨坊'
+ document.querySelector('h1').textContent=overview?'西湖春晓':(east||south)&&spot>=0?destinations[(east?2:4)+spot][0]:east?'东街早市':south?'南埠水市':'河湾磨坊'
  icon('palm',g.inside?RefreshCw:Hand,g.inside?'推磨':'借手')
  icon('build',g.bridge?Hammer:Footprints,g.bridge?'拆桥':'铺桥')
  $('build').hidden=g.inside||east||south;$('palm').hidden=east||south||g.bridge&&!g.inside
@@ -153,8 +177,8 @@ function enter(){
  setTimeout(()=>{stop();g.inside=!g.inside;updateUI();home();$('veil').style.opacity=0;busy=false},245)
 }
 function bridge(){g.bridge?g.remove():g.lay();tone(320);updateUI()}
-function stop(){g.palm=false;hold=false;mode='';preview=0;ctrl.enabled=true}
-$('build').onclick=bridge;$('enter').onclick=enter;$('home').onclick=()=>{spot=-1;home()}
+function stop(){g.palm=false;hold=false;mode='';preview=0;ctrl.enabled=!overview}
+$('build').onclick=bridge;$('enter').onclick=enter;$('home').onclick=()=>{spot=-1;updateUI();home()}
 $('reset').onclick=()=>{g=new Mill();spot=-1;stop();updateUI();home()}
 function lend(e){e.currentTarget.setPointerCapture(e.pointerId);if(g.inside)hold=true;else g.palm=true}
 $('palm').onpointerdown=lend
@@ -182,6 +206,7 @@ function point(e){
  return pointer.ray.intersectPlane(new T.Plane(v(0,1,0),g.inside?-2.8:-.39),v())||v(100,0,0)
 }
 canvas.addEventListener('pointerdown',e=>{
+ if(overview||busy)return
  stallTap=null
  const p=point(e)
  const port=!g.inside&&e.isPrimary&&(zone===3||zone===0)?portAtPointer():-1
@@ -238,6 +263,7 @@ function draw(now){
  const old=g.bridge,spin=g.angle
  if(hold)g.push(dt*2.4)
  g.tick(dt);if(old!==g.bridge)updateUI()
+ if(overview){lake.draw(g.time);requestAnimationFrame(draw);return}
  const q=g.market
  animateMarket(q,g.time)
  southView(m,g.harbor,g.time,g.inside||zone===1||zone===2)
@@ -314,4 +340,4 @@ function draw(now){
  $('action').style.left=x+'px';$('action').style.top=y+'px'
  render.render(scene,cam);requestAnimationFrame(draw)
 }
-updateUI();requestAnimationFrame(draw)
+ctrl.enabled=false;lake.show(true);updateUI();requestAnimationFrame(draw)

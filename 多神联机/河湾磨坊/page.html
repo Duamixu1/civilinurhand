@@ -24,5 +24,33 @@ body:not(.in):not(.east) #story{width:max-content;max-width:96%;left:50%;transfo
 @media(max-width:650px){.south footer button{width:75px;padding:7px 4px;gap:5px}#views button{min-width:65px}}
 @media(max-width:359px){.south footer button{width:67px}.south footer{gap:3px}}
 @media(max-height:550px) and (max-width:800px){#views{top:54px}}
+.onLake #story,.onLake #views,.onLake #action,.onLake #market,.onLake footer,.onLake nav,.onLake #backLake{display:none}
+.onLake header{color:#193e39;text-shadow:0 0 8px #fffef4,0 0 20px #fffef4}
+.onLake h1{font-size:36px}
+#mapbar,#places,#heard{position:fixed;bottom:4%;left:50%;transform:translateX(-50%);display:flex;gap:9px}
+#mapbar button:not(#listen),#backLake{border-radius:7px;padding:10px 20px;font-weight:bold;white-space:nowrap}
+#showPlaces,#backLake,#lakeUI [aria-pressed=true]{background:#16483e;color:#fff6d6}
+#zoom{position:fixed;right:3%;top:50%;transform:translateY(-50%);display:grid;gap:8px}
+#places{display:grid;grid-template-columns:repeat(3,1fr);width:min(314px,95vw);bottom:calc(4% + 60px);padding:8px;background:#fffdf2f5;box-shadow:0 6px 26px #072e3040;border-radius:7px;gap:2px}
+#places[hidden]{display:none}
+#places button{font-weight:bold;border:0;border-radius:4px;box-shadow:none;background:transparent}
+#places button:hover{background:#e1eadb}
+#heard{bottom:calc(4% + 220px);color:white;background:#174033de;border-radius:6px;padding:7px 16px}
+#heard:empty{display:none}
+#backLake{position:fixed;left:4%;top:calc(4% + 86px)}
+#pins button{position:fixed;transform:translate(-50%,-50%);border-radius:4px;min-height:32px;font-weight:bold;white-space:nowrap;box-shadow:0 2px 10px #102b2b66;padding:6px 9px;font-size:14px}
+@media(max-width:770px),(max-height:550px){#backLake{top:4%;left:auto;right:calc(4% + 140px);padding:6px 10px}#backLake svg{display:none}.south header{background:none}.south h1{font-size:19px}}
+@media(max-width:360px){body:not(.onLake) h1{font-size:17px}#backLake{font-size:14px;min-width:34px;padding:5px}}
+#locale{position:fixed;top:calc(4% + 75px);left:4%;font-size:15px;font-weight:bold;line-height:1.65;width:258px;color:#153327;text-shadow:0 0 4px white,0 0 9px white,0 0 14px white;pointer-events:none}
+#pins .actionPin{background:#a43c21;color:white;border:1px solid #ffe5ac}
+#pins .areaPin{background:#184237ed;color:#fff6d6}
+#pins svg,#places svg{width:16px;height:16px}
+#places button{white-space:nowrap;padding:6px}
+@media(max-width:480px){#mapbar button:not(#listen){padding:9px;gap:4px;font-size:14px}#mapbar{gap:5px}.onLake h1{font-size:28px}#locale{font-size:14px;top:calc(4% + 60px)}}
+@media(max-width:600px) and (min-height:580px){#zoom{right:50%;top:auto;bottom:calc(4% + 63px);display:flex;transform:translateX(50%)}#places{z-index:2}#pins button{font-size:12px;min-height:28px;padding:5px}#locale{background:#fffef0d6;border-radius:5px;padding:3px 6px}#locale:empty{display:none}}
+@media(max-width:600px) and (min-height:580px){#places{bottom:calc(4% + 118px)}#heard{bottom:calc(4% + 288px)}}
 </style>
-<body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><script>/*bundle*/</script></body></html>
+<body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><button id="backLake" title="回到西湖"></button>
+<div id="lakeUI"><div id="locale"></div><div id="pins" hidden></div><div id="zoom"></div><div id="mapbar"></div>
+<div id="places" hidden></div><div id="heard" role="status"></div></div>
+<script>/*bundle*/</script></body></html>

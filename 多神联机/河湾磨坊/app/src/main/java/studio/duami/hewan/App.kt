@@ -5,6 +5,7 @@ import android.content.*
 import android.content.pm.*
 import android.os.SystemClock
 import android.util.Log
+import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -67,12 +68,12 @@ private fun entry(scope:SpatialAppScope)=with(scope){
             Column(Modifier.windowConstraints(width=860.dp,height=640.dp).background(Color(0xff173e37)).padding(48.dp),
               verticalArrangement=Arrangement.spacedBy(24.dp,Alignment.CenterVertically)){
                 Text("掌 上 文 明",color=Color(0xffebbb75),fontSize=22.sp)
-                Text("河湾磨坊",color=Color.White,fontSize=48.sp)
-                Text("天刚亮，桥断了半截。\n第一担黄豆还得赶在早饭之前送到。",color=Color.White,fontSize=25.sp)
+                Text("西湖春晓",color=Color.White,fontSize=48.sp)
+                Text("苏堤上，头一拨行人过了桥。\n南埠来船，东街开市。",color=Color.White,fontSize=25.sp)
                 Button(onClick={
                     if(ctx.checkSelfPermission(PERM)==PackageManager.PERMISSION_GRANTED||ask==null)start(ctx.applicationContext)
                     else runCatching{ask.launch(PERM)}.onFailure{start(ctx.applicationContext)}
-                }){Text("去河湾",fontSize=23.sp)}
+                }){Text("去西湖",fontSize=23.sp)}
             }
         }
     }
@@ -101,6 +102,7 @@ private fun Play(){
     LaunchedEffect(Unit){hand?.dataFlow?.collect{d->
         w.hands=listOfNotNull(w.finger(d.left,0,d.leftPinch?.pinchValue?:0f),w.finger(d.right,1,d.rightPinch?.pinchValue?:0f))
         w.lastHand=SystemClock.uptimeMillis()
+        if(w.ready)w.trackLake(w.lastHand)
     }}
     val size=panelSize(.72f,.15f,LengthUnit.Meters)
     SpatialView(modifier=Modifier.fillMaxSize(),attachments={
@@ -109,16 +111,41 @@ private fun Play(){
                 Text(w.status,fontSize=17.sp,color=Color.White,modifier=Modifier.background(Color(0xcc153631)).padding(5.dp))
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     val main=when{
+                        w.overview&&w.browse->w.labels().take(4)
+                        w.overview&&w.listing->stops.take(4).map{it.name}
+                        w.overview->listOf("八区","去往","放大","缩小","回正","退出")
                         w.room->listOf("推磨","回河湾")
                         w.zone==3->listOf("摇橹卸货","集市","酒楼","茶馆")
                         w.zone==2->listOf("送浆摊","送豆腐铺","煮浆","压板")
                         else->listOf("借手",if(w.laid)"拆桥" else "铺桥","进磨坊")
                     }
-                    for(s in main)Button(onClick={w.command(s)}){Text(s,fontSize=15.sp)}
+                    for(s in main)Button(onClick={
+                        when{
+                            s=="退出"->leave(c.applicationContext)
+                            w.overview&&w.browse->w.pick(s)
+                            w.overview&&w.listing->w.visit(hearStop(s))
+                            else->w.command(s)
+                        }
+                    }){Text(s,fontSize=15.sp)}
+                    if(w.overview&&!w.listing&&!w.browse)VoiceButton(c,w)
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    val tabs=if(w.room) emptyList() else listOf("全镇","河湾","东街","南埠")
-                    for(s in tabs+listOf("回正","退出"))Button(onClick={if(s=="退出")leave(c.applicationContext) else w.command(s)}){Text(s,fontSize=15.sp)}
+                    val tabs=when{
+                        w.overview&&w.browse->w.labels().drop(4)+listOf(if(w.area<0)"收起" else "全湖")
+                        w.overview&&w.listing->stops.drop(4).map{it.name}+listOf("全镇","收起")
+                        w.overview&&w.area>=0->listOf("本区","全湖")
+                        w.overview->emptyList()
+                        w.room->listOf("西湖","回正","退出")
+                        else->listOf("西湖","全镇","河湾","东街","南埠","回正")
+                    }
+                    for(s in tabs)Button(onClick={
+                        when{
+                            s=="退出"->leave(c.applicationContext)
+                            w.overview&&w.browse->w.pick(s)
+                            w.overview&&hearStop(s)>=0->w.visit(hearStop(s))
+                            else->w.command(s)
+                        }
+                    }){Text(s,fontSize=15.sp)}
                 }
             }
         }
@@ -139,6 +166,29 @@ private fun Play(){
         }
     }
 }
+@Composable
+private fun VoiceButton(ctx:Context,w:World){
+    val intent=remember{
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"zh-CN")
+            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
+    }
+    if(remember{intent.resolveActivity(ctx.packageManager)==null})return
+    val request=runCatching{
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+            if(w.overview){
+                val index=result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    ?.firstOrNull()?.let(::hearStop)?:-1
+                if(index>=0)w.visit(index)
+                else {w.speech="没听清地名";w.listing=true}
+            }
+        }
+    }.getOrNull()?:return
+    Button(onClick={
+        runCatching{request.launch(intent)}.onFailure{w.speech="语音暂不可用";w.listing=true}
+    }){Text("语音",fontSize=15.sp)}
+}
 private fun group()=Entity().apply{components.set(TransformComponent())}
 private fun Entity.place(x:Float,y:Float,z:Float,ry:Float=0f,rx:Float=0f,rz:Float=0f,size:Float=1f){
     val tr=components[TransformComponent::class.java]?:TransformComponent().also{components.set(it)}
@@ -149,6 +199,39 @@ private fun Entity.place(x:Float,y:Float,z:Float,ry:Float=0f,rx:Float=0f,rz:Floa
 private class World{
     val root=group()
     val world=group()
+    private val lake=group()
+    private val chart=Lake()
+    var overview by mutableStateOf(true)
+    var listing by mutableStateOf(false)
+    var browse by mutableStateOf(false)
+    var area by mutableStateOf(-1)
+    private var feature=""
+    private var regions=emptyList<District>()
+    fun labels():List<String> = regions.getOrNull(area)?.sites?.map{
+        if(it.action<0)it.name else "入·"+it.name
+    }?:regions.map{it.name}
+    fun pick(s:String){
+        if(s=="收起"){browse=false;return}
+        if(s=="全湖"){command(s);return}
+        val index=labels().indexOf(s)
+        if(index<0)return
+        if(area<0){
+            val a=regions[index]
+            area=index
+            feature=""
+            chart.x=-a.x;chart.z=-a.z;chart.zoom=min(a.zoom,2.35f)
+        }else{
+            val p=regions[area].sites[index]
+            if(p.action>=0){visit(p.action);return}
+            feature=p.name
+            chart.x=-p.x;chart.z=-p.z;chart.zoom=2.83f
+            browse=false
+        }
+        chart.clear()
+        if(ready)placeLake()
+    }
+    var speech by mutableStateOf("")
+    private var ignoreUntil=0L
     val person=group()
     val cart=group()
     var zone by mutableStateOf(0)
@@ -157,7 +240,7 @@ private class World{
     operator fun get(s:String)=objs.getValue(s)
     var g=Mill()
     var ready=false
-    var status by mutableStateOf("河湾磨坊")
+    var status by mutableStateOf("西湖春晓")
     var room by mutableStateOf(false)
     var laid by mutableStateOf(false)
     var head:Vector3?=null
@@ -174,7 +257,9 @@ private class World{
     private val emulator=android.os.Build.MODEL=="swan_oversea_arm64"
     private var tilt=0f
     suspend fun build(ctx:Context,panel:Entity?){
+        regions=ctx.assets.open("west-lake.json").bufferedReader().use{districts(it.readText())}
         root.addChild(world)
+        root.addChild(lake)
         world.addChild(person)
         world.addChild(cart)
         panel?.let{root.addChild(it);objs["panel"]=it}
@@ -184,7 +269,7 @@ private class World{
             val holder=when(name){
                 "porter","load","legA","legB"->person
                 "wheels","jar","cart"->cart
-                else->world
+                else->if(name.startsWith("lake"))lake else world
             }
             if(name=="board"){
                 repeat(9){i->
@@ -207,9 +292,16 @@ private class World{
     fun reposition(){
         origin=head?:origin;face=heading;centered=head!=null
         root.place(origin.x,origin.y,origin.z,face)
-        factor=when{g.inside->.104f;zone==0->.0066f;zone==2->.013f;zone==3->if(spot<0).007f else .015f;else->.01f}
-        val centerX=when{g.inside->19f;zone==0->18f;zone==2->47f;zone==3->when(spot){0->3f;1->15f;2->41f;3->-19f;else->17f};else->0f}
-        val centerZ=when{g.inside->0f;zone==0->17f;zone==3->when(spot){0->29f;1->34f;2,3->36f;else->33f};else->0f}
+        world.enabled=!overview
+        lake.enabled=overview
+        if(overview){
+            placeLake()
+            objs["panel"]?.place(0f,if(emulator).195f else .068f,-.86f)
+            return
+        }
+        factor=when{g.inside->.104f;zone==0->.0066f;zone==2->if(spot<0).013f else .026f;zone==3->if(spot<0).007f else .015f;else->.01f}
+        val centerX=when{g.inside->19f;zone==0->18f;zone==2->when(spot){0->44f;1->55f;else->47f};zone==3->when(spot){0->3f;1->15f;2->41f;3->-19f;else->17f};else->0f}
+        val centerZ=when{g.inside->0f;zone==0->17f;zone==2->when(spot){0->-3f;1->9f;else->0f};zone==3->when(spot){0->29f;1->34f;2,3->36f;else->33f};else->0f}
         ox=-factor*centerX
         oy=if(g.inside)-.51f else -.26f
         oz=if(g.inside)-.38f else -.58f
@@ -224,6 +316,48 @@ private class World{
         this["bell"].apply{if(g.inside)place(16.7f,3.75f,.7f,size=.62f)else place(14f,4.6f,2f,size=2f)}
         objs["panel"]?.place(0f,if(g.inside).15f else if(emulator).195f else .046f,-.86f)
         Log.i("Hewan","place $origin yaw=$face room="+g.inside)
+    }
+    private fun placeLake(){
+        factor=(if(emulator).00393f else .00372f)*chart.zoom
+        tilt=if(emulator)if(area>=0).77f else .56f else 0f
+        ox=chart.x*factor
+        oy=(if(emulator)-.108f else -.27f)-chart.z*factor*sin(tilt)
+        oz=(if(emulator)-.95f else -.57f)+chart.z*factor*cos(tilt)
+        lake.place(ox,oy,oz,rx=tilt,size=factor)
+    }
+    fun trackLake(now:Long){
+        if(!overview||listing||browse||now<ignoreUntil)return
+        val x=chart.x
+        val z=chart.z
+        val next=chart.drag(hands,now)
+        if(next>=0)visit(next)
+        else if(chart.x!=x||chart.z!=z)placeLake()
+    }
+    fun visit(i:Int){
+        overview=i<0
+        browse=false
+        listing=false
+        speech=""
+        chart.clear()
+        if(g.inside!=(i==1))g.toggleRoom()
+        room=g.inside
+        zone=when(i){0,1->1;2,3->2;in 4..7->3;else->0}
+        spot=when(zone){2->i-2;3->i-4;else->-1}
+        hands=emptyList()
+        ignoreUntil=SystemClock.uptimeMillis()+350
+        if(ready)reposition()
+    }
+    private fun animateLake(){
+        val t=g.t
+        this["lakeWheel"].place(55f,1.66f,6.69f,rz=t*.64f)
+        courses.forEachIndexed{j,(cx,cz,w,h)->
+            val a=4*j+t*(.046f+j*.004f)
+            this["lakeBoat"+j].place(cx+w*sin(a),.044f*sin(2*t+j),cz+h*cos(a),atan2(h*sin(a),w*cos(a)),.034f*cos(t*2.1f+j))
+        }
+        this["lakeGlints"].place(.22f*sin(t*.48f),.021f*sin(t*1.79f),.082f*cos(t*.74f))
+        this["lakePetals"].place(1.33f*sin(t*.31f),.08f*cos(t*1.52f),sin(t*.44f))
+        val u=3+2.46f*sin(t*.37f)
+        this["lakeWalk"].place(u,.995f+.04f*cos(t*11),2.1f+u*.073f)
     }
     fun local(v:Vector3):P{
         val dx=v.x-origin.x
@@ -247,14 +381,28 @@ private class World{
         return Finger(id,local(tip),local(palm),n>.00055f&&!pinch,pinch)
     }
     fun command(s:String){
+        if(s.startsWith("go"))s.drop(2).toIntOrNull()?.takeIf{it in 0..7}?.let{visit(it);return}
         when(s){
+            "西湖","lake"->visit(-1)
+            "八区","areas"->{area=-1;feature="";listing=false;browse=true;chart.center();if(ready)placeLake()}
+            "本区","sites"->{browse=true;listing=false;chart.clear()}
+            "全湖","full"->{area=-1;feature="";browse=false;listing=false;chart.center();if(ready)placeLake()}
+            "去往","收起","list"->{listing=!listing;chart.clear();speech=""}
+            "放大","缩小","larger","smaller"->{
+                val mult=if(s=="放大"||s=="larger")1.23f else 1/1.23f
+                chart.zoom=(chart.zoom*mult).coerceIn(.78f,2.83f)
+                chart.clear()
+                if(overview&&ready)placeLake()
+            }
             "全镇","town","河湾","river","东街","east","南埠","south"->{
+                visit(8)
                 zone=when(s){"河湾","river"->1;"东街","east"->2;"南埠","south"->3;else->0}
                 spot=-1
                 hands=emptyList()
                 if(ready)reposition()
             }
             "摇橹卸货","boat","集市","fair","酒楼","inn","茶馆","cha"->{
+                if(overview)visit(8)
                 val i=when(s){"摇橹卸货","boat"->0;"集市","fair"->1;"酒楼","inn"->2;else->3}
                 when(i){
                     0->g.harbor.boat()
@@ -267,13 +415,14 @@ private class World{
             "送豆腐铺","tofu"->g.market.next=1
             "煮浆","boil"->g.market.help(0)
             "压板","press"->g.market.help(1)
-            "进磨坊","回河湾","room"->g.toggleRoom()
+            "进磨坊","回河湾","room"->if(overview)visit(1) else g.toggleRoom()
             "借手","palm"->g.manual=if(g.manual>0)0f else 13f
             "铺桥","build"->g.build()
             "拆桥","remove"->g.remove()
             "推磨","push"->g.push(4f)
-            "回正"->reposition()
-            "reset"->{g=Mill();zone=0;if(ready)reposition()}
+            "回正","center"->{chart.center();area=-1;feature="";reposition()}
+            "reset"->{g=Mill();chart.center();visit(8)}
+            else->if(s.startsWith("pick"))s.drop(4).toIntOrNull()?.let{labels().getOrNull(it)?.let(::pick)}
         }
         Log.i("Hewan","cmd=$s phase="+g.phase)
     }
@@ -373,7 +522,20 @@ private class World{
     }
     fun update(dt:Float){
         if(!centered&&head!=null)reposition()
-        val fresh=if(SystemClock.uptimeMillis()-lastHand<180)hands else emptyList()
+        val now=SystemClock.uptimeMillis()
+        if(overview){
+            if(now-lastHand>180)chart.clear()
+            g.input(emptyList());g.marketInput(emptyList());g.harbor.input(emptyList());g.tick(dt)
+            status=speech.ifEmpty{when{
+                listing->"临安 · 西湖"
+                area>=0->regions[area].name+if(feature.isEmpty())"" else " · "+feature
+                browse->"西湖八区"
+                else->"西湖春晓"
+            }}
+            animateLake()
+            return
+        }
+        val fresh=if(now>=ignoreUntil&&now-lastHand<180)hands else emptyList()
         if(!g.inside&&zone!=3)g.marketInput(fresh)
         if(!g.inside&&(zone==0||zone==3))g.harbor.input(fresh) else g.harbor.input(emptyList())
         g.input(if(zone==3&&!g.inside)emptyList() else fresh)

@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {routes} from './market.js'
 import {southBank} from './south.mjs'
+import {westLake} from './west-lake.mjs'
 export function models(){
  let seed=711, parts={}, pieces=[]
  const r=()=> (seed=seed*16807%2147483647)/2147483647, pick=a=>a[Math.floor(r()*a.length)]
@@ -637,5 +638,5 @@ export function models(){
  cyl(0,1.26,0,.19,.2,.34,red)
  save('sign')
  southBank({r,pick,put,box,rod,cyl,lump,save,tree,resident,crock,bank,lattice,peach,pine,greens,cream,ink,tile,wood,dark,red,gold,jade,ochre,path})
- return parts
+ return {...parts,...westLake()}
 }
