@@ -10,6 +10,7 @@ internal data class Finger(val id:Int, val tip:P, val palm:P, val up:Boolean, va
 
 internal class Mill {
     val market=Market()
+    val harbor=Harbor()
     private var marketHit=-1
     fun marketInput(hands:List<Finger>){
         val hit=when{
@@ -138,6 +139,7 @@ internal class Mill {
             }
         }
         market.tick(dt,cups)
+        harbor.tick(dt)
         if(bridge)boards=min(9f,boards+dt*16)
         val s=dir.toFloat()
         y=.37f

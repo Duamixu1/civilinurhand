@@ -1,7 +1,9 @@
 import {Market} from './market.js'
+import {Harbor} from './harbor.js'
 export class Mill {
  constructor(){
    this.market=new Market()
+   this.harbor=new Harbor()
    this.x=-20; this.z=7; this.y=.35; this.dir=1; this.yaw=1.57; this.phase='approach'
    this.time=this.wait=this.steps=this.delivered=this.filled=this.cups=this.angle=this.power=0
    this.palm=this.bridge=this.pending=this.inside=false;this.boards=0;this.test=0;this.lost=0
@@ -26,6 +28,7 @@ export class Mill {
      if(this.filled>=.999999){this.filled=0;this.cups++;if(!this.stock)this.power=0}
    }
    this.market.tick(dt,this.cups)
+   this.harbor.tick(dt)
    if(this.bridge)this.boards=Math.min(9,this.boards+dt*16)
    this.lost=this.palm?0:this.lost+dt
    this.y=.37

@@ -15,5 +15,14 @@
 .in #views{display:none}
 @media(max-width:770px){#views{top:calc(4% + 66px)}#views button{min-width:72px;font-size:14px}}
 @media(max-height:550px){#views{top:3%}#views button{min-width:50px;padding:6px}#market{bottom:calc(4% + 45px)}header small{display:none}}
+.south footer button{width:100px}
+.south header{background:#fffdf2e8;border-radius:6px;padding:6px 10px}
+.south h1{font-size:25px}
+body:not(.in):not(.east) #story{width:max-content;max-width:96%;left:50%;transform:translateX(-50%);padding:4px 10px;border-radius:5px;background:#ffffefde}
+@media(max-width:650px){.south h1{font-size:21px}.south header{top:3%;padding:4px 8px}}
+.south footer [aria-pressed=true]{color:#fff5cf;background:#155449}
+@media(max-width:650px){.south footer button{width:75px;padding:7px 4px;gap:5px}#views button{min-width:65px}}
+@media(max-width:359px){.south footer button{width:67px}.south footer{gap:3px}}
+@media(max-height:550px) and (max-width:800px){#views{top:54px}}
 </style>
 <body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><script>/*bundle*/</script></body></html>

@@ -110,13 +110,14 @@ private fun Play(){
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     val main=when{
                         w.room->listOf("推磨","回河湾")
+                        w.zone==3->listOf("摇橹卸货","集市","酒楼","茶馆")
                         w.zone==2->listOf("送浆摊","送豆腐铺","煮浆","压板")
                         else->listOf("借手",if(w.laid)"拆桥" else "铺桥","进磨坊")
                     }
                     for(s in main)Button(onClick={w.command(s)}){Text(s,fontSize=15.sp)}
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    val tabs=if(w.room) emptyList() else listOf("全镇","河湾","东街")
+                    val tabs=if(w.room) emptyList() else listOf("全镇","河湾","东街","南埠")
                     for(s in tabs+listOf("回正","退出"))Button(onClick={if(s=="退出")leave(c.applicationContext) else w.command(s)}){Text(s,fontSize=15.sp)}
                 }
             }
@@ -151,6 +152,7 @@ private class World{
     val person=group()
     val cart=group()
     var zone by mutableStateOf(0)
+    private var spot=-1
     val objs=mutableMapOf<String,Entity>()
     operator fun get(s:String)=objs.getValue(s)
     var g=Mill()
@@ -205,8 +207,10 @@ private class World{
     fun reposition(){
         origin=head?:origin;face=heading;centered=head!=null
         root.place(origin.x,origin.y,origin.z,face)
-        factor=when{g.inside->.104f;zone==0->.007f;zone==2->.013f;else->.01f}
-        ox=-factor*when{g.inside->19f;zone==0->18f;zone==2->47f;else->0f}
+        factor=when{g.inside->.104f;zone==0->.0066f;zone==2->.013f;zone==3->if(spot<0).007f else .015f;else->.01f}
+        val centerX=when{g.inside->19f;zone==0->18f;zone==2->47f;zone==3->when(spot){0->3f;1->15f;2->41f;3->-19f;else->17f};else->0f}
+        val centerZ=when{g.inside->0f;zone==0->17f;zone==3->when(spot){0->29f;1->34f;2,3->36f;else->33f};else->0f}
+        ox=-factor*centerX
         oy=if(g.inside)-.51f else -.26f
         oz=if(g.inside)-.38f else -.58f
         if(emulator){
@@ -214,6 +218,8 @@ private class World{
             oz=if(g.inside)-.62f else -.94f
         }
         tilt=if(emulator&&!g.inside).46f else 0f
+        oy+=factor*centerZ*sin(tilt)
+        oz-=factor*centerZ*cos(tilt)
         world.place(ox,oy,oz,rx=tilt,size=factor)
         this["bell"].apply{if(g.inside)place(16.7f,3.75f,.7f,size=.62f)else place(14f,4.6f,2f,size=2f)}
         objs["panel"]?.place(0f,if(g.inside).15f else if(emulator).195f else .046f,-.86f)
@@ -242,10 +248,20 @@ private class World{
     }
     fun command(s:String){
         when(s){
-            "全镇","town","河湾","river","东街","east"->{
-                zone=when(s){"河湾","river"->1;"东街","east"->2;else->0}
+            "全镇","town","河湾","river","东街","east","南埠","south"->{
+                zone=when(s){"河湾","river"->1;"东街","east"->2;"南埠","south"->3;else->0}
+                spot=-1
                 hands=emptyList()
                 if(ready)reposition()
+            }
+            "摇橹卸货","boat","集市","fair","酒楼","inn","茶馆","cha"->{
+                val i=when(s){"摇橹卸货","boat"->0;"集市","fair"->1;"酒楼","inn"->2;else->3}
+                when(i){
+                    0->g.harbor.boat()
+                    1->g.harbor.next=1-g.harbor.next
+                    else->g.harbor.help(i-2)
+                }
+                if(zone!=3||i!=spot){spot=i;zone=3;hands=emptyList();if(ready)reposition()}
             }
             "送浆摊","tea"->g.market.next=0
             "送豆腐铺","tofu"->g.market.next=1
@@ -298,19 +314,92 @@ private class World{
         this["curds"].enabled=q.waiting[1]>0||q.leave[1]>2.5f
         this["curds"].place(55f,2.94f,9.58f)
     }
+    private fun updateHarbor(){
+        val show=!g.inside&&(zone==0||zone==3)
+        fun at(name:String,x:Float,y:Float,z:Float,yaw:Float=0f,lean:Float=0f,size:Float=1f,on:Boolean=true){
+            this[name].apply{
+                enabled=show&&on
+                if(show&&on)place(x,y,z,yaw,lean,size=size)
+            }
+        }
+        for(name in listOf("teahouse","winehouse","bazaar"))this[name].enabled=show
+        val h=g.harbor
+        val t=g.t
+        val angle=.271f
+        val bob=.066f*sin(3*t)
+        val x=h.x
+        val z=h.z
+        val afloat=h.phase=="sail"||h.phase=="return"
+        val high=h.phase=="lift"
+        val s=h.lift
+        val paddle=if(afloat)sin(t*(if(h.extra>0)7f else 3.4f)) else 0f
+        at("skiff",x,-.91f+bob,z,angle)
+        at("wake",x,-1.285f,z,angle+.04f*sin(t*3),on=afloat)
+        at("ferryman",x-1.09f,-.21f+bob,z-3.9f,1.24f,.08f*paddle,.81f)
+        at("oar",x-.55f,1.51f+bob,z-3.86f,angle+.4f*paddle,0f,.95f)
+        at("consignment",x+.61f+8.9f*s,-.41f+bob+4.9f*sin(s*3.14159f)+2.28f*s,z+2.13f+.52f*s,angle*(1-s),0f,.94f,h.loaded||high)
+        at("hawker",15.32f,.21f,34.88f,-.58f,if(high).3f*s else .071f*sin(2*t))
+        val bounce=.115f*abs(sin(h.steps*1.4f))
+        at("runner",h.px,.25f+bounce+(if(abs(h.px)<10).16f else 0f),h.pz,h.facing,.093f,.94f)
+        for(i in 0..1){
+            val carried=h.going&&h.target==i
+            at(if(i==1)"leafLoad" else "fishLoad",if(carried)h.px+sin(h.facing)*1.05f else 12.36f+2.27f*i,
+                if(carried)2.04f+bounce else 1.82f,if(carried)h.pz+cos(h.facing)*1.05f else 36.77f,
+                if(carried)h.facing else 0f,0f,.88f,carried||h.stock[i]>0)
+        }
+        val fire=h.waiting[0]>0
+        val tea=h.waiting[1]>0
+        val beat=sin(t*7)
+        val steam=.5f+.5f*sin(9*t)
+        at("host",39.35f,.55f,37.35f,.74f,if(fire).14f+.1f*beat else .04f,1.09f)
+        at("flame",41f,2.62f,40.3f,size=.56f+.62f*steam+h.boost[0],on=fire)
+        at("supper",41f,3.74f+(.17f+h.boost[0])*abs(beat),38.9f,0f,beat*h.boost[0],1f,fire)
+        at("teaHost",-19f,.53f,37.26f,0f,if(tea).1f+.047f*beat else .04f,1.08f)
+        at("whisk",-19f+(if(tea).25f*beat else 0f),3.13f+.18f*abs(beat),38.9f,0f,.53f+.15f*sin(4*t),1f,tea)
+        at("foam",-19f,3.23f,38.9f,t,0f,.22f+.75f*h.work[1],tea)
+        for(i in 0..1){
+            val d=sin(h.serve[i]*3.14159f/4.8f)
+            val served=h.serve[i]>2.4f
+            val a=if(i==1)-21.15f-3.2f*d else 43.4f+3.2f*d
+            val b=41.2f+2.4f*d
+            val yaw=if(served){if(i==1)-.93f else .93f}else{if(i==1)2.35f else -2.42f}
+            val y=.22f+.12f*abs(sin(9*t))*d
+            at(if(i==1)"scholar" else "diner",a,y,b,yaw,.06f*d,.9f)
+            at(if(i==1)"teaCup" else "fishPlate",a+.97f*sin(yaw),y+1.91f,b+.97f*cos(yaw),yaw,0f,.91f,served)
+        }
+        at("vendor",60f,.21f,37.6f,-.42f,.11f+.082f*sin(t*2.8f))
+        at("patron",46.45f,8.45f,36.83f,-.62f,.094f*sin(t*1.7f),.85f)
+        at("walker",52+10*sin(t*.26f),.25f+.12f*abs(sin(t*6)),45f,if(cos(t*.26f)>0)1.57f else -1.57f,.061f,.85f)
+    }
     fun update(dt:Float){
         if(!centered&&head!=null)reposition()
         val fresh=if(SystemClock.uptimeMillis()-lastHand<180)hands else emptyList()
-        if(!g.inside)g.marketInput(fresh)
-        g.input(fresh)
+        if(!g.inside&&zone!=3)g.marketInput(fresh)
+        if(!g.inside&&(zone==0||zone==3))g.harbor.input(fresh) else g.harbor.input(emptyList())
+        g.input(if(zone==3&&!g.inside)emptyList() else fresh)
         if(room!=g.inside){room=g.inside;hands=emptyList();reposition()}
         g.tick(dt)
         updateStreet()
+        updateHarbor()
         val q=g.market
+        val h=g.harbor
         laid=g.bridge
         status=when{
             room&&g.stock==0->"豆子用完了，等下一担。"
             room->"已磨 "+g.cups+" 碗  ·  这碗 "+(100*g.fill).toInt()+"%"
+            zone==3->{
+                val task=when{
+                    spot==2&&h.waiting[0]>0->"扇火 "+(h.work[0]*100).toInt()+"%"
+                    spot==3&&h.waiting[1]>0->"点茶 "+(h.work[1]*100).toInt()+"%"
+                    h.phase=="dock"->if(h.free)"托起货篓" else "等空摊"
+                    h.phase=="lift"->"卸货"
+                    h.going->if(h.target==1)"送茶过桥" else "送鱼入楼"
+                    h.phase=="return"->"回船"
+                    h.phase=="load"->"装货"
+                    else->"来船"
+                }
+                "鱼宴 "+h.done[0]+" 席 · 茶 "+h.done[1]+" 盏 · "+task+" · 下一担 "+if(h.next==1)"茶" else "鱼"
+            }
             zone==2->{
                 val task=when{
                     q.waiting[0]>0->"煮浆"

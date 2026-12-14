@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {routes} from './market.js'
+import {southBank} from './south.mjs'
 export function models(){
  let seed=711, parts={}, pieces=[]
  const r=()=> (seed=seed*16807%2147483647)/2147483647, pick=a=>a[Math.floor(r()*a.length)]
@@ -12,6 +13,7 @@ export function models(){
    if(g.index)g=g.toNonIndexed()
    g.deleteAttribute('uv');g.clearGroups()
    g.rotateX(rx).rotateZ(rz).rotateY(ry).translate(x,y,z)
+   if(c===null){pieces.push(g);return}
    const n=g.attributes.normal, colors=new Float32Array(n.count*3), col=new T.Color(c)
    for(let i=0;i<n.count;i++){
      let f=.79+.15*n.getY(i)-.14*n.getX(i)+.08*n.getZ(i)
@@ -33,7 +35,7 @@ export function models(){
    put(g,c,...A.lerp(B,.5).toArray())
  }
  for(const [y,h,w,d,c] of [[-4.8,1,68,43,dark],[-4.1,.42,69,44,gold],[-3.15,1.6,70,45,0x703f2d],[-2.2,.4,69.8,44.8,0xd59e64],[-1.8,.52,69.4,44.4,0x3eaaa1]]){
-   put(new RoundedBoxGeometry(w+36,h,d,1,.36),c,18,y,0)
+   put(new RoundedBoxGeometry(w+36,h,d+34,1,.36),c,18,y,17)
  }
  // The little river cuts into both banks. Each chipped edge is traced twice.
  const bank=z=>6.4+.95*sin(z*.31)+.4*cos(z*.7)
@@ -634,5 +636,6 @@ export function models(){
  for(const side of [-1,1])box(side*.167,.87,.91,.022,.14,1.34,cream)
  cyl(0,1.26,0,.19,.2,.34,red)
  save('sign')
+ southBank({r,pick,put,box,rod,cyl,lump,save,tree,resident,crock,bank,lattice,peach,pine,greens,cream,ink,tile,wood,dark,red,gold,jade,ochre,path})
  return parts
 }

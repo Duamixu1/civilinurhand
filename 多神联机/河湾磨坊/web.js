@@ -4,6 +4,8 @@ import {Hand,RotateCcw,Focus,VolumeX,Volume2,Footprints,Hammer,DoorOpen,ArrowLef
 import {models} from './art.mjs'
 import {Mill} from './play.js'
 import {names} from './market.js'
+import {southView} from './south-view.js'
+import {Ship,Scale,Flame,Leaf} from 'lucide'
 import {Soup,Package,HandHelping} from 'lucide'
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
 const render=new T.WebGLRenderer({canvas,antialias:true})
@@ -15,7 +17,7 @@ const m=models(),v=(...p)=>new T.Vector3(...p)
 for(const part of Object.values(m)){scene.add(part);part.receiveShadow=part.castShadow=true}
 const sun=new T.DirectionalLight(0xffebcb,2.35)
 sun.position.set(-32,60,26);sun.castShadow=true
-Object.assign(sun.shadow.camera,{left:-60,right:72,top:72,bottom:-60,near:1,far:180})
+Object.assign(sun.shadow.camera,{left:-72,right:105,top:85,bottom:-93,near:1,far:180})
 sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.026;sun.shadow.bias=-.00018;sun.shadow.radius=3
 scene.add(new T.HemisphereLight(0xfff8e4,0xc3cfdf,1.83),sun)
 scene.background=new T.Color(0xd9eae1)
@@ -77,8 +79,21 @@ let g=new Mill(),last=performance.now(),mode='',start=0,preview=0,hold=false,bus
 let zone=0
 document.querySelector('nav').insertAdjacentHTML('afterend','<div id="views" role="group" aria-label="街区"><button id="town">全镇</button><button id="river">河湾</button><button id="east">东街</button></div><div id="market" hidden></div>')
 document.querySelector('footer').insertAdjacentHTML('beforeend','<button id="tea" title="下一车送豆浆摊"></button><button id="tofu" title="下一车送豆腐铺"></button><button id="help" title="帮摊主出餐" hidden></button>')
-const tabs=['town','river','east']
-for(const [i,id] of tabs.entries())$(id).onclick=()=>{zone=i;stop();updateUI();home()}
+const tabs=['town','river','east','south']
+let spot=-1
+$('views').insertAdjacentHTML('beforeend','<button id="south">南埠</button>')
+document.querySelector('footer').insertAdjacentHTML('beforeend','<button id="boat" title="摇橹，靠岸后托起两篓货"></button><button id="fair" title="换一筐先送"></button><button id="inn" title="酒楼扇火，没到货就先送鱼"></button><button id="cha" title="茶馆点茶，没到货就先送茶"></button>')
+const points=['boat','fair','inn','cha']
+function southAct(i){
+ const h=g.harbor
+ if(i===0)h.boat()
+ else if(i===1)h.prefer(1-h.next)
+ else h.help(i-2)
+ if(spot!==i){spot=i;home()}
+ tone([290,370,460,572][i])
+}
+points.forEach((id,i)=>$(id).onclick=()=>southAct(i))
+for(const [i,id] of tabs.entries())$(id).onclick=()=>{zone=i;spot=-1;stop();updateUI();home()}
 icon('tea',Soup,'豆浆摊');icon('tofu',Package,'豆腐铺')
 function route(i){g.market.choose(i);tone(i?415:523)}
 $('tea').onclick=()=>route(0);$('tofu').onclick=()=>route(1)
@@ -97,12 +112,15 @@ $('sound').onclick=()=>{
 function home(){
  const a=innerWidth/innerHeight
  cam.aspect=a;cam.updateProjectionMatrix()
- const d=g.inside?10:zone===0?Math.max(111,188/a):zone===1?Math.max(97,123/a):Math.max(82,77/a)
+ const south=zone===3&&spot>=0
+ const d=g.inside?10:zone===0?Math.max(148,189/a):zone===1?Math.max(97,123/a):zone===2?Math.max(82,77/a):south?Math.max(spot===2?63:47,53/a):Math.max(90,188/a)
+ cam.far=Math.max(440,1.75*d+130)
  cam.fov=g.inside?Math.min(86,Math.max(38,43/a)):37;cam.updateProjectionMatrix()
  ctrl.enableRotate=ctrl.enableZoom=!g.inside
- ctrl.target.set(...(g.inside?[18.88,2.42,-2.1]:zone===0?[18,.6,0]:zone===2?[49,1.5,4]:[0,.3,0]))
+ const places=[[2,0,30],[14,1,35],[41,4,37],[-19,2,37]]
+ ctrl.target.set(...(g.inside?[18.88,2.42,-2.1]:zone===0?[18,.6,18]:zone===2?[49,1.5,4]:zone===3?(south?places[spot]:[16,1,34]):[0,.3,0]))
  ctrl.minDistance=g.inside?4:28;ctrl.maxDistance=g.inside?Math.max(9,d):Math.max(d*1.75,130)
- cam.position.copy(ctrl.target).addScaledVector(g.inside?v(.03,.38,.924):zone===2?v(-.13,.546,.828):v(-.14,.62,.773),d)
+ cam.position.copy(ctrl.target).addScaledVector(g.inside?v(.03,.38,.924):zone===2?v(-.13,.546,.828):zone===3?(spot===0?v(.19,.79,.583):v(-.125,.54,.83)):v(-.14,.62,.773),d)
  ctrl.update()
 }
 onresize=()=>{render.setPixelRatio(Math.min(devicePixelRatio,2));render.setSize(innerWidth,innerHeight);home()}
@@ -111,14 +129,18 @@ function updateUI(){
  document.body.classList.toggle('in',g.inside)
  for(const [i,id] of tabs.entries())$(id).setAttribute('aria-pressed',String(i===zone))
  const east=zone===2&&!g.inside
- document.body.classList.toggle('east',east)
+ const south=zone===3&&!g.inside
+ document.body.classList.toggle('east',east||south)
+ document.body.classList.toggle('south',south)
  for(const id of ['market','tea','tofu'])$(id).hidden=!east
+ $('market').hidden=!east&&!south
+ for(const id of points)$(id).hidden=!south
  if(!east)$('help').hidden=true
- document.querySelector('h1').textContent=east?'东街早市':'河湾磨坊'
+ document.querySelector('h1').textContent=east?'东街早市':south?'南埠水市':'河湾磨坊'
  icon('palm',g.inside?RefreshCw:Hand,g.inside?'推磨':'借手')
  icon('build',g.bridge?Hammer:Footprints,g.bridge?'拆桥':'铺桥')
- $('build').hidden=g.inside||east;$('palm').hidden=east||g.bridge&&!g.inside
- $('enter').hidden=east
+ $('build').hidden=g.inside||east||south;$('palm').hidden=east||south||g.bridge&&!g.inside
+ $('enter').hidden=east||south
  icon('enter',g.inside?ArrowLeft:DoorOpen,g.inside?'回河湾':'进磨坊')
  icon('action',g.inside?RefreshCw:DoorOpen)
  $('action').title=g.inside?'一起推磨':'进磨坊'
@@ -132,8 +154,8 @@ function enter(){
 }
 function bridge(){g.bridge?g.remove():g.lay();tone(320);updateUI()}
 function stop(){g.palm=false;hold=false;mode='';preview=0;ctrl.enabled=true}
-$('build').onclick=bridge;$('enter').onclick=enter;$('home').onclick=home
-$('reset').onclick=()=>{g=new Mill();stop();updateUI();home()}
+$('build').onclick=bridge;$('enter').onclick=enter;$('home').onclick=()=>{spot=-1;home()}
+$('reset').onclick=()=>{g=new Mill();spot=-1;stop();updateUI();home()}
 function lend(e){e.currentTarget.setPointerCapture(e.pointerId);if(g.inside)hold=true;else g.palm=true}
 $('palm').onpointerdown=lend
 $('action').onpointerdown=e=>{if(g.inside)lend(e);else enter()}
@@ -149,6 +171,12 @@ function stallAtPointer(){
  if(x>=48.6&&x<=64.7&&z>=.9&&z<=12)return 1
  return -1
 }
+function portAtPointer(){
+ const hit=pointer.intersectObjects([m.skiff,m.consignment,m.ferryman,m.winehouse,m.bazaar,m.teahouse,m.hawker,m.host,m.teaHost].filter(o=>o.visible),false)[0]
+ if(!hit)return -1
+ const o=hit.object
+ return o===m.winehouse||o===m.host?2:o===m.teahouse||o===m.teaHost?3:o===m.bazaar||o===m.hawker?1:0
+}
 function point(e){
  pointer.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam)
  return pointer.ray.intersectPlane(new T.Plane(v(0,1,0),g.inside?-2.8:-.39),v())||v(100,0,0)
@@ -156,6 +184,14 @@ function point(e){
 canvas.addEventListener('pointerdown',e=>{
  stallTap=null
  const p=point(e)
+ const port=!g.inside&&e.isPrimary&&(zone===3||zone===0)?portAtPointer():-1
+ if(port>=0){
+   stallTap={port,x:e.clientX,y:e.clientY,id:e.pointerId}
+   if(zone===3&&port===0&&g.harbor.phase==='dock'&&g.harbor.free){
+     mode='unload';start=p.x;ctrl.enabled=false;canvas.setPointerCapture(e.pointerId);e.stopImmediatePropagation()
+   }
+   return
+ }
  const stall=!g.inside&&e.isPrimary?stallAtPointer():-1
  if(g.inside){mode='push';start=e.clientX;g.push(.28)}
  else if(stall>=0){
@@ -173,6 +209,7 @@ canvas.addEventListener('pointerdown',e=>{
 },true)
 canvas.addEventListener('pointermove',e=>{
  if(stallTap&&Math.hypot(e.clientX-stallTap.x,e.clientY-stallTap.y)>8)stallTap=null
+ if(mode==='unload')g.harbor.raise((point(e).x-start)/9)
  if(mode==='route'){
    const p=point(e)
    if(p.x>39&&p.z<3)g.market.choose(0)
@@ -190,7 +227,9 @@ for(const ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{
  const tap=stallTap
  stallTap=null;stop()
  if(ev==='pointerup'&&tap&&tap.id===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8){
-   if(zone===2)order(tap.stall)
+   if(tap.port!==undefined){
+     if(zone!==3){zone=3;spot=-1;updateUI();home()}else southAct(tap.port)
+   }else if(zone===2)order(tap.stall)
    else{zone=2;updateUI();home()}
  }
 })
@@ -201,6 +240,22 @@ function draw(now){
  g.tick(dt);if(old!==g.bridge)updateUI()
  const q=g.market
  animateMarket(q,g.time)
+ southView(m,g.harbor,g.time,g.inside||zone===1||zone===2)
+ const south=zone===3&&!g.inside,h=g.harbor
+ let wharfText=''
+ if(south){
+   const labels=[h.phase==='dock'?'卸货':'摇橹','集市',h.waiting[0]?'扇火':'酒楼',h.waiting[1]?'点茶':'茶馆']
+   for(let i=0;i<4;i++){
+     const id=points[i]
+     if($(id).textContent!==labels[i])icon(id,[Ship,Scale,Flame,Leaf][i],labels[i])
+     $(id).setAttribute('aria-pressed',String(i===spot))
+   }
+   $('market').textContent='鱼宴 '+h.done[0]+' 席　茶 '+h.done[1]+' 盏　下一担 · '+(h.next?'茶叶':'鲜鱼')
+   wharfText=spot===2&&h.serve[0]?'鱼上桌了，趁热吃！':spot===3&&h.serve[1]?'泡沫满盏，好茶。':
+     spot===2&&h.waiting[0]?'灶火正旺 · '+Math.floor(100*h.work[0])+'%':spot===3&&h.waiting[1]?'茶筅拂动 · '+Math.floor(100*h.work[1])+'%':
+     h.phase==='dock'?(h.free?(h.lift?'慢些，篓子沉！':'船靠岸了，搭把手？'):'摊上还有货，等伙计来取。'):h.phase==='lift'?'两筐货，上岸喽！':
+     h.going?(h.target?'过桥，给茶馆送新茶。':'往东，给酒楼送鲜鱼。'):h.phase==='return'?'空船回上游了。':h.phase==='load'?'上游装货，稍等片刻。':'鲜鱼新茶，顺水而来。'
+ }
  const east=!g.inside&&zone===2
  if(east){
    $('tea').setAttribute('aria-pressed',String(q.next===0))
@@ -250,11 +305,12 @@ function draw(now){
  g.pending?'等我走完这几步！':g.phase==='sit'||g.phase==='rescue'?'哎哟，差点把豆子撒了。':
  g.phase==='cross'&&!g.bridge?'慢些，篮子还在后头呢。':g.phase==='wait'&&!g.bridge?'桥缺一截，借只手？':
  ['bank','detour','arch','return'].includes(g.phase)?'走远桥，正好吹吹风。':g.delivered?'送到 '+g.delivered+' 担  ·  磨好 '+g.cups+' 碗':'天刚亮，第一担黄豆出发了。'
- if($('story').textContent!==text)$('story').textContent=text
+ const story=south?wharfText:text
+ if($('story').textContent!==story)$('story').textContent=story
  if(!g.inside)ctrl.update()
  const p=(g.inside?v(19,2.45,.52):v(19,6.4,2.2)).project(cam)
  const x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2
- $('action').hidden=east||x<30||x>innerWidth-30||y<87||y>innerHeight-127||p.z>1
+ $('action').hidden=east||south||x<30||x>innerWidth-30||y<87||y>innerHeight-127||p.z>1
  $('action').style.left=x+'px';$('action').style.top=y+'px'
  render.render(scene,cam);requestAnimationFrame(draw)
 }

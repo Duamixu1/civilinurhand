@@ -34,6 +34,22 @@ for(let n=0;n<6000;n++){
   check(q.sent<=market.cups)
 }
 check(q.done.every(n=>n>0))
+const port=new Mill().harbor
+port.help(1)
+let last=-1
+for(let n=0;n<12000;n++){
+ if(n%23===0)port.boat()
+ if(n>400&&n%41===0)port.prefer(n%2)
+ if(n%13===0)port.help(n<400?1:n%2)
+ port.tick(.03)
+ if(port.going){
+   if(port.trips===1&&port.steps<30)check.equal(port.target,1)
+   if(last>=0)check.equal(port.target,last)
+   last=port.target
+ }else last=-1
+ for(let i=0;i<2;i++)check.equal(port.trips,port.stock[i]+Number(port.going&&port.target===i)+port.waiting[i]+port.done[i])
+}
+check(port.done.every(n=>n>10))
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
  for(const [w,h] of [[1280,800],[390,844]]){
@@ -94,6 +110,42 @@ try{
   if(await page.locator('#help').isVisible())await page.click('#help')
   await page.waitForFunction(()=>document.getElementById('market').textContent.includes('豆腐 1 份'),null,{timeout:16000})
   await snap('出餐')
+  await page.click('#south')
+  await page.click('#reset')
+  await snap('南埠')
+  await page.click('#fair')
+  await page.waitForFunction(()=>document.getElementById('market').textContent.includes('下一担 · 茶叶'))
+  await snap('集市')
+  await page.click('#boat')
+  async function has(id,str,timeout=32000){
+    await page.waitForFunction(([key,value])=>document.getElementById(key).textContent.includes(value),[id,str],{timeout})
+  }
+  await has('boat','卸货')
+  await snap('船运')
+  if(w===1280){
+    await page.mouse.move(627,532)
+    await page.mouse.down()
+    await page.mouse.move(859,539,{steps:7})
+    await page.mouse.up()
+    await has('story','上岸',1200)
+  }else await page.click('#boat')
+  await has('story','送新茶')
+  await has('cha','点茶')
+  await page.click('#cha')
+  await snap('茶馆')
+  for(let i=0;i<3;i++)await page.click('#cha')
+  await has('market','茶 1 盏')
+  await has('inn','扇火')
+  await page.click('#inn')
+  await snap('酒楼')
+  for(let i=0;i<3;i++)await page.click('#inn')
+  await has('market','鱼宴 1 席')
+  await page.click('#south')
+  await page.click('#river')
+  await page.click('#south')
+  await has('market','鱼宴 1 席')
+  await has('market','茶 1 盏')
+  await snap('两岸开席')
   check.deepEqual(errors,[])
   await page.close()
  }
