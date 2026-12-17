@@ -103,14 +103,15 @@ export function townDecor(scene){
 const PAGES=[['folk','居民'],['gifts','供品'],['works','建设'],['fair','赛会']]
 const hearts=n=>'♥'.repeat(n)+'♡'.repeat(5-n)
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
-export function shrineUI(town,{onChange}={}){
+export function shrineUI(town,{onChange,onIntro}={}){
  document.body.insertAdjacentHTML('beforeend',`<dialog id="templeDlg" aria-labelledby="templeTitle">
- <div class="tTop"><div><h2 id="templeTitle">${HOME}土地庙</h2><p id="ledger"></p></div><button id="templeClose" title="关闭" aria-label="关闭">✕</button></div>
+ <div class="tTop"><div><h2 id="templeTitle">${HOME}土地庙</h2><p id="ledger"></p><button id="templeIntro">重看介绍</button></div><button id="templeClose" title="关闭" aria-label="关闭">✕</button></div>
  <div class="tTabs" role="tablist">${PAGES.map(([id,t])=>`<button role="tab" id="tab_${id}" data-page="${id}">${t}</button>`).join('')}</div>
  <div id="templeBody" role="tabpanel"></div></dialog><div id="toasts" aria-live="polite"></div>`)
  const dlg=document.getElementById('templeDlg'),body=document.getElementById('templeBody')
  let page='folk',picking=null,note={},last=''
  document.getElementById('templeClose').onclick=()=>dlg.close()
+ document.getElementById('templeIntro').onclick=()=>{dlg.close();onIntro?.()}
  dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()})
  for(const [id] of PAGES)document.getElementById('tab_'+id).onclick=()=>{page=id;picking=null;render()}
  const ledger=()=>`第 ${town.day} 日 · 镇财 ${town.cash} 文 · 香火 ${town.incense} · 赛会还有 ${town.daysToFair} 日`

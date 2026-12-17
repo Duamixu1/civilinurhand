@@ -66,6 +66,14 @@ export const RIVALS=[
  {name:'孤山断桥',god:'梅神',trade:.88,piety:1.2,swing:.18,plan:['peach','shrine2','lanterns','gate','yard','shrine3']}
 ]
 export const HOME='河湾'
+// 开镇五事：第一次上任的引导，做完各有一份赏。
+export const TASKS=[
+ {id:'palm',text:'去河湾，伸手让阿桂踩着掌心过河',reward:{incense:3}},
+ {id:'east',text:'去东街，帮着煮一碗浆或压一份豆腐',reward:{cash:20}},
+ {id:'boat',text:'去南埠，帮老鲁把货篓托上岸',reward:{item:2}},
+ {id:'gift',text:'回土地庙，给一位居民赐福',reward:{incense:3}},
+ {id:'build',text:'攒够镇财，兴建第一处',reward:{cash:30}}
+]
 const CAP=12,PER=25
 
 export class Town{
@@ -73,7 +81,7 @@ export class Town{
    this.day=1;this.clock=0;this.dayLength=180;this.seed=20261217
    this.cash=0;this.incense=3;this.earned=0;this.week=0;this.today=0
    this.built=[];this.points={};this.work={};this.gifted={};this.items={};this.seen={}
-   this.wish=null;this.results=null;this.fairs=0;this.greeted=false;this.unread=0
+   this.wish=null;this.results=null;this.fairs=0;this.greeted=false;this.unread=0;this.tasks={}
    this.rivals=RIVALS.map((r,i)=>({cash:0,week:0,built:[],hearts:i%3+1}))
    Object.assign(this,save)
    for(const v of VILLAGERS){this.points[v.id]??=0;this.work[v.id]??=0}
@@ -83,6 +91,24 @@ export class Town{
  rand(){this.seed=this.seed*16807%2147483647;return (this.seed-1)/2147483646}
  pick(a){return a[Math.floor(this.rand()*a.length)]}
  say(type,text,extra={}){this.events.push({type,text,...extra})}
+ get task(){return TASKS.find(t=>!this.tasks[t.id])}
+ finish(id){
+   const t=TASKS.find(t=>t.id===id)
+   if(!t||this.tasks[id]||!this.greeted)return
+   this.tasks[id]=true
+   const {cash=0,incense=0,item:rank}=t.reward
+   this.cash+=cash;this.incense+=incense
+   let prize=''
+   if(rank){const it=this.pick(ITEMS.filter(i=>i.rank===rank));this.gain(it.id);prize=it.name}
+   this.say('task','完成：'+t.text.replace(/^[^，]*，/,'')+'。赏'+[cash&&cash+' 文',incense&&'香火 '+incense,prize].filter(Boolean).join('、')+'。')
+   if(!this.task)this.say('story','开镇五事都办完了。往后河湾怎么过，全看你。')
+ }
+ // 上任：老土地留下一块糖糕，保证第一次赐福有东西可送。
+ welcome(){
+   if(this.greeted)return
+   this.greeted=true;this.gain('cake');this.unread=0
+   this.say('story','老土地在供桌上留了一块桂花糖糕。先去河湾看看阿桂吧。')
+ }
  hearts(id){return Math.min(5,Math.floor(this.points[id]/PER))}
  get totalHearts(){return VILLAGERS.reduce((s,v)=>s+this.hearts(v.id),0)}
  get friends(){return VILLAGERS.filter(v=>this.hearts(v.id)>=3).length}
@@ -155,6 +181,7 @@ export class Town{
      (wished?'正合心愿，香火 +3。':'')
    this.raise(who,n,'')
    this.say('heart',v.name+(n>0?' 好感 +'+n:' 好感 '+n),{who})
+   this.finish('gift')
    return {ok:true,text,mood,n,wished}
  }
  canBuild(id){
@@ -172,6 +199,7 @@ export class Town{
    const p=project(id)
    this.cash-=p.cost;this.incense-=p.incense||0;this.built.push(id)
    this.say('build','河湾 '+p.name+'落成。'+p.text)
+   this.finish('build')
    return ''
  }
  // 接上当前这局的磨坊。重开一局会换新的 Mill，计数从零重新对齐。
@@ -198,17 +226,17 @@ export class Town{
    // 桥只能由玩家铺，走一趟算一次；没有桥能走到对岸，就是踩着掌心过去的。
    if(was.phase==='cross'&&now.phase==='end'){
      if(g.bridge)this.like('porter',2,'走过你铺的桥')
-     else if(this.recent('porter',30))this.like('porter',8,'踩着你的掌心过了河')
+     else if(this.recent('porter',30)){this.like('porter',8,'踩着你的掌心过了河');this.finish('palm')}
    }
    if(now.cups>was.cups&&this.recent('master',8))this.like('master',4,'一起推出一碗浆')
-   if(now.trips>was.trips&&this.recent('ferryman',25))this.like('ferryman',5,'你托上了两篓货')
+   if(now.trips>was.trips&&this.recent('ferryman',25)){this.like('ferryman',5,'你托上了两篓货');this.finish('boat')}
    for(let i=0;i<2;i++)if(now.wait[i]>was.wait[i]&&this.recent('runner',40))this.like('runner',3,'照你说的顺序送到了')
    for(let i=0;i<4;i++){
      const sold=now.done[i]-was.done[i]
      if(sold<=0)continue
      const who=SALES[i][3],helped=this.recent(who,15),p=this.price(i,helped)*sold
      this.cash+=p;this.earned+=p;this.week+=p;this.today+=p
-     if(helped)this.like(who,5,'你帮着出了这份')
+     if(helped){this.like(who,5,'你帮着出了这份');if(i<2)this.finish('east')}
      else if(this.rand()<.03)this.offer(who,0)
    }
    this.seen0=now

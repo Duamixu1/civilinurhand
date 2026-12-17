@@ -176,6 +176,34 @@ footer,#mapbar{bottom:var(--bottom)}
 .toast.gift{background:#8a5a1cee}.toast.story{background:#fffdf2f5;color:#1b473d;border:1px solid #d9c9a0;font-weight:normal}.toast.fair,.toast.build{background:#ae3926ee}
 .toast.out{opacity:0;transform:translateY(-6px)}
 @media(max-width:920px) and (min-height:551px){#toasts{top:calc(var(--top) + 118px)}}
+
+#hud{position:fixed;left:var(--left);top:calc(var(--top) + 84px);display:flex;flex-direction:column;align-items:stretch;gap:5px;border-radius:9px;padding:7px 11px 8px;min-width:0;min-height:0;background:#fffdf2f0;color:#173f35;text-align:left;max-width:min(330px,calc(100vw - 2 * var(--left)));z-index:3}
+#hud:active{transform:none}
+.hRow{display:flex;gap:12px;align-items:center;white-space:nowrap}
+.hItem{display:inline-flex;align-items:center;gap:4px;position:relative;font:bold 14px system-ui}
+.hItem svg{width:16px;height:16px}
+#hCash{color:#8a5a1c;font-size:16px}#hCash svg{color:#d39a2b}#hIncense svg{color:#c43b24}#hDay svg{color:#d9902a}#hFair svg{color:#2a6b58}
+.hBar{display:block;height:3px;background:#e6dfc6;border-radius:2px;overflow:hidden}.hBar i{display:block;height:100%;width:0;background:#e0a53e}
+#hTask{font-size:13px;line-height:1.4;color:#5a3d1e;border-top:1px dashed #d8ccaa;padding-top:4px;white-space:normal}
+#hud.noTask #hTask{display:none}
+.hFloat{position:absolute;left:100%;top:-4px;margin-left:4px;font:bold 13px system-ui;color:#2f8a4a;pointer-events:none;animation:hUp 1.3s ease-out forwards}
+.hFloat.spend{color:#b8442e}
+@keyframes hUp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-18px)}}
+.onLake #hud{display:none}
+.in #hud{background:#1d3a32e8;color:#fff3d4}.in #hCash{color:#ffd98a}.in #hTask{color:#ffe7b5}
+#templeIntro{border-radius:5px;min-height:0;min-width:0;padding:2px 8px;margin-top:6px;font-size:12px;box-shadow:none}
+#intro{color:#1b473d;background:#fffdf2;border-radius:12px;border:1px solid #d9c9a0;box-shadow:0 14px 60px #0b2a2c66;width:min(460px,92vw);padding:26px 28px 22px;user-select:text}
+#intro::backdrop{background:#0f2c2c88}
+#intro h2{margin:4px 0 12px;font-size:25px}
+#introText p{margin:0 0 10px;line-height:1.75;font-size:16px}
+.iStep{margin:0;font:bold 12px system-ui;color:#ae3926;letter-spacing:1px}
+.iBtns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.iBtns button{border-radius:7px;padding:10px 18px;font-weight:bold}
+#introNext{background:#164b40;color:#fff9db}
+@media(max-width:920px) and (min-height:551px){#hud{left:50%;transform:translateX(-50%);top:calc(var(--top) + 124px);width:max-content}#hud:active{transform:translateX(-50%)}#toasts{top:calc(var(--top) + 210px)}}
+@media(max-height:550px){#hud{top:calc(var(--top) + 52px);padding:5px 9px 6px;gap:3px}.hItem{font-size:13px}#hCash{font-size:14px}#hTask{font-size:12px}#toasts{left:auto;right:var(--right);transform:none;top:calc(var(--top) + 54px);align-items:flex-end;max-width:46vw}}
+@media(max-width:365px){.hRow{gap:8px}.hItem{font-size:13px}}
+@media(max-height:550px) and (max-width:779px){#hud{top:calc(var(--top) + 92px)}}
 </style>
 <body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><button id="backLake" title="回到西湖"></button>
 <div id="lakeUI"><div id="locale"></div><div id="pins" hidden></div><div id="zoom"></div><div id="mapbar"></div>

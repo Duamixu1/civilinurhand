@@ -2,7 +2,7 @@ import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 import {strict as check} from 'node:assert'
 import {Mill} from './play.js'
-import {Town,VILLAGERS,ITEMS} from './god.js'
+import {Town,VILLAGERS,ITEMS,KEY} from './god.js'
 import fs from 'node:fs'
 fs.mkdirSync('proof',{recursive:true})
 const regions=JSON.parse(fs.readFileSync('app/src/main/assets/west-lake.json'))
@@ -97,6 +97,19 @@ check(port.done.every(n=>n>10))
  check.equal(new Town(JSON.parse(JSON.stringify(t))).built.join(),t.built.join())
 }
 {
+ const t=new Town()
+ t.finish('palm')
+ check(!t.tasks.palm,'tasks wait for the intro')
+ t.welcome()
+ check.equal(t.items.cake,1)
+ check.equal(t.task.id,'palm')
+ check(t.give('porter','cake').ok)
+ check(t.tasks.gift)
+ t.finish('palm');t.finish('palm')
+ check.equal(t.incense,3+3+3)
+ check.equal(t.task.id,'east')
+}
+{
  const t=new Town(),g=new Mill()
  t.dayLength=10
  for(let n=0;n<30*71;n++){g.tick(1/30);t.observe(g,1/30)}
@@ -108,9 +121,34 @@ check(port.done.every(n=>n>10))
  check(ITEMS.some(i=>t.items[i.id]))
 }
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+// 主流程跳过开场介绍；介绍本身单独测。
+const skipIntro=key=>{if(!localStorage.getItem(key))localStorage.setItem(key,'{"greeted":true}')}
 try{
+ {
+  const page=await browser.newPage({viewport:{width:1280,height:800}})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.goto(new URL('./河湾磨坊.html',import.meta.url).href)
+  await page.waitForSelector('#intro[open]')
+  check.equal(await page.innerText('#introTitle'),'河湾来了位新土地')
+  for(let i=0;i<3;i++)await page.click('#introNext')
+  await page.waitForSelector('body:not(.onLake)',{state:'attached'})
+  check.equal(await page.innerText('h1'),'河湾磨坊')
+  check((await page.innerText('#hud')).includes('开镇五事 1/5'))
+  await page.click('#hud')
+  await page.waitForSelector('#templeDlg[open]')
+  await page.click('#templeIntro')
+  await page.waitForSelector('#intro[open]')
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await page.waitForSelector('#build svg',{state:'attached'})
+  check.equal(await page.locator('#intro[open]').count(),0)
+  check.deepEqual(errors,[])
+  await page.close()
+ }
  for(const [w,h] of [[1280,800],[390,844]]){
   const page=await browser.newPage({viewport:{width:w,height:h}})
+  await page.addInitScript(skipIntro,KEY)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.goto(new URL('./河湾磨坊.html',import.meta.url).href)
@@ -279,7 +317,8 @@ try{
   await snap('两岸开席')
   await page.click('#shrine')
   await page.waitForFunction(()=>document.querySelector('h1').textContent==='河湾土地庙')
-  await page.waitForFunction(()=>document.getElementById('market').textContent.includes('香火'))
+  check(await page.locator('#hud').isVisible())
+  check(await page.locator('#market').isHidden())
   await snap('土地庙')
   await page.click('#godFolk')
   await page.waitForSelector('#templeDlg[open]')
@@ -298,6 +337,7 @@ try{
   await page.close()
  }
  const mobile=await browser.newPage({viewport:{width:402,height:714},isMobile:true,hasTouch:true})
+ await mobile.addInitScript(skipIntro,KEY)
  const problems=[]
  mobile.on('pageerror',e=>problems.push(e.message))
  await mobile.goto(new URL('./河湾磨坊.html',import.meta.url).href)

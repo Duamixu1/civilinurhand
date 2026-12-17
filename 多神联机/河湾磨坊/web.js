@@ -11,6 +11,7 @@ import {Soup,Package,HandHelping} from 'lucide'
 import {Users,Gift,Landmark,Trophy} from 'lucide'
 import {Town,KEY,villager,TAGS} from './god.js'
 import {townDecor,shrineUI,SHRINE} from './shrine-view.js'
+import {hud,intro} from './hud.js'
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
 const render=new T.WebGLRenderer({canvas,antialias:true})
 render.shadowMap.enabled=true;render.shadowMap.type=T.PCFSoftShadowMap
@@ -128,7 +129,8 @@ function southAct(i){
 points.forEach((id,i)=>$(id).onclick=()=>southAct(i))
 const pages=[['godFolk',Users,'居民','folk'],['godGifts',Gift,'供品','gifts'],['godWorks',Landmark,'建设','works'],['godFair',Trophy,'赛会','fair']]
 document.querySelector('footer').insertAdjacentHTML('beforeend',pages.map(([id,,label])=>`<button id="${id}" title="${label}" hidden></button>`).join(''))
-const temple=shrineUI(town,{onChange:saveTown})
+const temple=shrineUI(town,{onChange:saveTown,onIntro:()=>guide.show()})
+const status=hud(town,{open:p=>{stop();temple.open(p)}})
 for(const [id,ic,label,page] of pages){icon(id,ic,label);$(id).onclick=()=>{stop();temple.open(page)}}
 for(const [i,id] of tabs.entries())$(id).onclick=()=>{zone=i;spot=-1;stop();updateUI();home()}
 icon('tea',Soup,'豆浆摊');icon('tofu',Package,'豆腐铺')
@@ -176,7 +178,7 @@ function updateUI(){
  for(const [id] of pages)$(id).hidden=!shrine
  document.body.classList.toggle('south',south)
  for(const id of ['market','tea','tofu'])$(id).hidden=!east
- $('market').hidden=!east&&!south&&!shrine&&!(zone===0&&!g.inside)
+ $('market').hidden=!east&&!south
  for(const id of points)$(id).hidden=!south
  if(!east)$('help').hidden=true
  document.querySelector('h1').textContent=overview?'西湖春晓':shrine?'河湾土地庙':(east||south)&&spot>=0?destinations[(east?2:4)+spot][0]:east?'东街早市':south?'南埠水市':'河湾磨坊'
@@ -318,12 +320,11 @@ function draw(now){
  const old=g.bridge,spin=g.angle
  if(hold)g.push(dt*2.4)
  if(!$('restart').open){g.tick(dt);town.observe(g,dt)}
- temple.tick(now)
+ temple.tick(now);status.tick(now)
  if(!overview&&old!==g.bridge)updateUI()
  if(overview){lake.draw(g.time);requestAnimationFrame(draw);return}
  const q=g.market
  decor.update(town,g.time)
- if(!g.inside&&(zone===0||zone===4)){const l=`第${town.day}日 · ${town.cash}文 · 香火${town.incense} · 赛会${town.daysToFair}日后`;if($('market').textContent!==l)$('market').textContent=l}
  animateMarket(q,g.time)
  southView(m,g.harbor,g.time,g.inside||zone===1||zone===2)
  const south=zone===3&&!g.inside,h=g.harbor
@@ -401,3 +402,4 @@ function draw(now){
  render.render(scene,cam);requestAnimationFrame(draw)
 }
 ctrl.enabled=false;lake.show(true);updateUI();requestAnimationFrame(draw)
+const guide=intro(town,{onStart:()=>{saveTown();visit(8)}})
