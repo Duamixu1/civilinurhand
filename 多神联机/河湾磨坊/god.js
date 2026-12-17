@@ -41,6 +41,15 @@ export const ITEMS=[
  {id:'pin',name:'玉簪',rank:3,tag:'wear',text:'白玉雕的簪头是一朵小梅。'}
 ]
 export const item=id=>ITEMS.find(i=>i.id===id)
+// 神界小院：7×7 的格子，最后一排中间三格是小亭。供品从供桌搬进院里摆着，摆齐一套有好处；收起来又回到供桌。
+export const COURT={size:7,block:[[2,0],[3,0],[4,0]]}
+export const SETS=[
+ {id:'farm',name:'农家',items:['beans','shoots','cake','sandals','cattail'],text:'浆、豆腐每份多卖 1 文',scene:'菜畦'},
+ {id:'tea',name:'茶席',items:['bowl','teacake','jian','vase'],text:'茶每份多卖 2 文',scene:'石桌'},
+ {id:'lamp',name:'灯市',items:['rabbit','lantern','silkfan'],text:'香火回得快两成五',scene:'灯串'},
+ {id:'kids',name:'童趣',items:['doll','cricket','cage'],text:'居民上门更勤',scene:'秋千'},
+ {id:'elegant',name:'雅集',items:['paper','ink','pin','sachet'],text:'冒出的灵材更常是金光的',scene:'小池'}
+]
 // 每人对应场景里的一个模型。loves 是物品，likes 和 dislikes 是类别。
 export const VILLAGERS=[
  {id:'porter',name:'阿桂',role:'挑夫',where:'河湾',loves:['sandals','cake'],likes:['food','wear'],dislikes:['letter'],gives:['beans','sandals','shoots'],
@@ -175,7 +184,7 @@ export class Town{
  constructor(save={}){
    this.day=1;this.seed=20261217;this.at=null;this.idleCarry=0;this.onlineToday=0;this.newsAfter=180
    this.cash=0;this.incense=3;this.earned=0;this.week=0;this.today=0
-   this.built=[];this.points={};this.work={};this.gifted={};this.items={};this.seen={}
+   this.built=[];this.points={};this.work={};this.gifted={};this.items={};this.seen={};this.court=[]
    this.wish=null;this.results=null;this.fairs=0;this.greeted=false;this.unread=0
    this.mats={wood:0,stone:0,bamboo:0,blossom:0,light:0};this.quest=0;this.tut=0;this.best=9;this.lot=null
    this.incense=10;this.spark=0;this.level=1;this.rain=false;this.bonus=0
@@ -289,7 +298,7 @@ export class Town{
    this.idleCarry+=rate*secs/3600
    const n=Math.floor(this.idleCarry)
    if(n>0){this.idleCarry-=n;this.earn(n);if(this.away)this.away.earned+=n}
-   this.incenseCarry=(this.incenseCarry||0)+secs/3600
+   this.incenseCarry=(this.incenseCarry||0)+secs/3600*(this.hasSet('lamp')?2:1)
    if(this.incenseCarry>=1){const k=Math.floor(this.incenseCarry);this.incenseCarry-=k;this.incense+=k;if(this.away)this.away.incense+=k}
    this.foundCarry=(this.foundCarry||0)+secs/(4*3600)
    while(this.foundCarry>=1){
@@ -297,15 +306,32 @@ export class Town{
      const k=this.pick(['wood','stone','bamboo','blossom']);this.mats[k]++
      if(this.away)this.away.mats[k]=(this.away.mats[k]||0)+1
    }
-   this.visitCarry=(this.visitCarry||0)+secs/(6*3600)
+   this.visitCarry=(this.visitCarry||0)+secs/(6*3600)*(this.hasSet('kids')?1.4:1)
    while(this.visitCarry>=1){this.visitCarry--;this.visitCool=0;this.visit(0,true)}
  }
  get levelName(){return LEVELS[this.level-1][1]}
  get nextLevel(){return LEVELS[this.level]?.[0]}
- get faith(){return (.045+.009*this.totalHearts)*(this.shrine===3?2:1)}
+ get faith(){return (.045+.009*this.totalHearts)*(this.shrine===3?2:1)*(this.hasSet('lamp')?1.25:1)}
+ // 小院
+ hasSet(id){return SETS.find(s=>s.id===id).items.every(it=>this.court.some(p=>p.id===it))}
+ free(x,z){
+   return Number.isInteger(x)&&Number.isInteger(z)&&x>=0&&z>=0&&x<COURT.size&&z<COURT.size
+     &&!COURT.block.some(([a,b])=>a===x&&b===z)&&!this.court.some(p=>p.x===x&&p.z===z)
+ }
+ place(id,x,z,r=0){
+   if(!this.items[id])return '供桌上没有这件。'
+   if(!this.free(x,z))return '这一格摆不下。'
+   const before=SETS.filter(s=>this.hasSet(s.id))
+   if(--this.items[id]===0)delete this.items[id]
+   this.court.push({id,x,z,r})
+   for(const s of SETS)if(this.hasSet(s.id)&&!before.includes(s))this.say('surprise','小院摆齐了「'+s.name+'」，添了'+s.scene+'！'+s.text+'。',{set:s.id})
+   return ''
+ }
+ lift(i){const p=this.court.splice(i,1)[0];if(p)this.items[p.id]=(this.items[p.id]||0)+1;return p}
+ turn(i){const p=this.court[i];if(p)p.r=(p.r+1)%4}
  price(i,touched){
    const [,,base,who]=SALES[i]
-   let p=base+(i<2&&this.has('lanterns')?3:0)+(i>=2&&this.has('yard')?4:0)
+   let p=base+(i<2&&this.has('lanterns')?3:0)+(i>=2&&this.has('yard')?4:0)+(i<2&&this.hasSet('farm')?1:0)+(i===3&&this.hasSet('tea')?2:0)
    p*=1+.08*this.hearts(who)
    if(touched)p*=1.3
    if(this.has('gate'))p*=1.1
@@ -553,7 +579,7 @@ export class Town{
    if(!free.length)return
    const p={id:this.nextId++,spot:this.pick(free)}
    if(want==='koi')p.life=25
-   else if(!want&&this.rand()<.12)p.shiny=true
+   else if(!want&&this.rand()<(this.hasSet('elegant')?.22:.12))p.shiny=true
    this.picks.push(p)
  }
  collect(id){
@@ -587,7 +613,7 @@ export class Town{
    if(!this.greeted||this.tut<TUT_DONE||(this.visitCool-=dt)>0)return
    if(!offline&&!this.playing)return
    const friends=this.residents.filter(v=>this.hearts(v.id)>=1)
-   this.visitCool=friends.length?110+60*this.rand()-8*Math.min(5,friends.length):150
+   this.visitCool=(friends.length?110+60*this.rand()-8*Math.min(5,friends.length):150)*(this.hasSet('kids')?.7:1)
    const v=friends.length?this.pick(friends):this.rand()<.5&&this.pick(this.residents)
    if(!v)return
    let what

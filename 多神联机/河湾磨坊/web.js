@@ -15,6 +15,7 @@ import {townDecor,shrineUI,SHRINE} from './shrine-view.js'
 import {hud} from './hud.js'
 import {cinematic,coach,board,pickups,lotView} from './story-view.js'
 import {prayerView} from './prayer-view.js'
+import {courtView} from './court-view.js'
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
 const render=new T.WebGLRenderer({canvas,antialias:true})
 render.shadowMap.enabled=true;render.shadowMap.type=T.PCFSoftShadowMap
@@ -152,7 +153,8 @@ function southAct(i){
 points.forEach((id,i)=>$(id).onclick=()=>southAct(i))
 const pages=[['godFolk',Users,'居民','folk'],['godGifts',Gift,'供品','gifts'],['godWorks',Landmark,'建设','works'],['godFair',Trophy,'赛会','fair']]
 document.querySelector('footer').insertAdjacentHTML('beforeend',pages.map(([id,,label])=>`<button id="${id}" title="${label}" hidden></button>`).join(''))
-const temple=shrineUI(town,{onChange:saveTown,onIntro:()=>opening(),onLot:()=>lots.show()})
+const court=courtView(town,{onChange:saveTown})
+const temple=shrineUI(town,{onChange:saveTown,onIntro:()=>opening(),onLot:()=>lots.show(),onCourt:()=>{stop();court.open()}})
 const prayers=prayerView(town,{m,cam,go:i=>{stop();visit(i)},visible:()=>!overview&&!busy&&!cine.on,burst:(p,c)=>decor.burst(p,c)})
 const cine=cinematic(cam,{burst:(p,c=0xffd36b)=>decor.burst(p,c),onDone:()=>{
  const first=!town.greeted
@@ -383,7 +385,7 @@ function draw(now){
  const old=g.bridge,spin=g.angle
  if(hold)g.push(dt*2.4)
  if(!$('restart').open){g.tick(dt);town.observe(g,dt)}
- temple.tick(now,e=>prayers.take(e)||e.type==='build'&&(updateUI(),party(e),false));status.tick(now);ranks.tick(now);tutor.tick()
+ temple.tick(now,e=>(court.take(e),prayers.take(e))||e.type==='build'&&(updateUI(),party(e),false));status.tick(now);ranks.tick(now);tutor.tick()
  if(!overview&&old!==g.bridge)updateUI()
  if(overview){lake.draw(g.time);prayers.tick(now);requestAnimationFrame(draw);return}
  const q=g.market
@@ -464,7 +466,8 @@ function draw(now){
  $('action').hidden=east||south||zone===4||x<30||x>innerWidth-30||y<87||y>innerHeight-127||p.z>1
  $('action').style.left=x+'px';$('action').style.top=y+'px'
  $('action').hidden||=cine.on
- render.render(scene,cam);prayers.tick(now);picks.tick();requestAnimationFrame(draw)
+ if(court.on)court.render(render,now);else render.render(scene,cam)
+ prayers.tick(now);picks.tick();requestAnimationFrame(draw)
 }
 ctrl.enabled=false;lake.show(true);updateUI();requestAnimationFrame(draw)
 if(!town.greeted)opening()

@@ -2,7 +2,7 @@ import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 import {strict as check} from 'node:assert'
 import {Mill} from './play.js'
-import {Town,VILLAGERS,ITEMS,KEY,QUESTS,TUT_DONE,SPOTS,HOUR,DAYMS,AWAY_CAP} from './god.js'
+import {Town,VILLAGERS,ITEMS,KEY,QUESTS,TUT_DONE,SPOTS,HOUR,DAYMS,AWAY_CAP,SETS} from './god.js'
 import fs from 'node:fs'
 fs.mkdirSync('proof',{recursive:true})
 const regions=JSON.parse(fs.readFileSync('app/src/main/assets/west-lake.json'))
@@ -188,6 +188,28 @@ const SHOPS=['tofu','port','teahouse','winehouse']
  check.equal(t.collect(902),'chest')
  check(t.events.filter(e=>e.type==='surprise').length>=3)
 }
+// 神界小院：供品从供桌搬进院里，收回又回到供桌；摆齐一套有好处，拆开就没了。
+{
+ const t=new Town({built:['tofu']})
+ check.deepEqual(SETS.flatMap(s=>s.items).sort(),ITEMS.map(i=>i.id).sort(),'every offering belongs to one set')
+ for(const id of ['beans','shoots','cake','sandals','cattail'])t.gain(id)
+ t.gain('beans')
+ check.equal(t.place('vase',1,1),'供桌上没有这件。')
+ check.equal(t.place('beans',3,0),'这一格摆不下。')
+ const plain=t.price(0,false)
+ ;['beans','shoots','cake','sandals'].forEach((id,i)=>check.equal(t.place(id,i,2),''))
+ check.equal(t.place('cattail',0,2),'这一格摆不下。')
+ check(!t.hasSet('farm'))
+ check.equal(t.place('cattail',4,2),'')
+ check(t.hasSet('farm')&&t.events.some(e=>e.set==='farm'))
+ check.equal(t.price(0,false),plain+1)
+ check.equal(t.items.beans,1,'a spare stays on the table')
+ t.turn(0);check.equal(t.court[0].r,1)
+ const saved=new Town(JSON.parse(JSON.stringify(t)))
+ check(saved.hasSet('farm')&&saved.court.length===5)
+ t.lift(0)
+ check(!t.hasSet('farm'));check.equal(t.items.beans,2);check.equal(t.price(0,false),plain)
+}
 // 求签：每天一次，好签给当天的好运。
 {
  const t=new Town();t.welcome();t.skipTutorial()
@@ -344,6 +366,36 @@ try{
   await page.screenshot({path:'proof/开张1280.png'})
   check((await page.textContent('#toasts')).includes('周师傅'))
   await page.waitForSelector('#cine',{state:'hidden',timeout:10000})
+  check.deepEqual(errors,[])
+  await page.close()
+ }
+ // 神界小院：从供桌挑一件，点院子中间的空石板摆上去，摆齐「灯市」。
+ for(const [w,h] of [[1280,800],[390,844]]){
+  const page=await browser.newPage({viewport:{width:w,height:h},isMobile:w<900,hasTouch:w<900})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.addInitScript(key=>localStorage.setItem(key,JSON.stringify({greeted:true,tut:7,quest:2,built:['tofu'],
+    items:{silkfan:1,jian:1,cake:2},seen:{silkfan:true,jian:true,cake:true,rabbit:true,lantern:true},
+    court:[{id:'rabbit',x:1,z:1,r:0},{id:'lantern',x:5,z:1,r:0}]})),KEY)
+  await page.clock.setFixedTime(FIXED)
+  await page.goto(new URL('./河湾磨坊.html?quiet',import.meta.url).href)
+  await page.click('#showPlaces');await page.click('#goTown')
+  await page.click('#hud');await page.waitForSelector('#templeDlg[open]')
+  await page.click('#templeCourt')
+  await page.waitForSelector('#court:not([hidden])')
+  check(await page.locator('#hud').isHidden())
+  check.equal(await page.locator('#courtBag [data-item]').count(),3)
+  await page.click('[data-item="silkfan"]')
+  await page.mouse.click(w/2,h*(w<900?.47:.5))
+  await page.waitForSelector('#courtSets li.done')
+  await page.waitForFunction(()=>document.getElementById('toasts').textContent.includes('灯市'))
+  check.equal(await page.locator('#courtBag [data-item]').count(),2)
+  await page.waitForTimeout(900)
+  await page.screenshot({path:'proof/小院'+w+'.png'})
+  await page.click('#courtClose')
+  check(await page.locator('#court').isHidden())
+  check(await page.locator('#hud').isVisible())
+  check.equal(JSON.parse(await page.evaluate(k=>localStorage.getItem(k),KEY)).court.length,3)
   check.deepEqual(errors,[])
   await page.close()
  }

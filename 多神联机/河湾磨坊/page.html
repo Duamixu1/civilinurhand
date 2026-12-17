@@ -160,6 +160,8 @@ footer,#mapbar{bottom:var(--bottom)}
 .r2{border-color:#6fb3a8!important}.r3{border-color:#e7a54e!important;background:#fff4dc!important}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .items li{border:1px solid #d6cfb6;border-radius:6px;padding:7px 9px;background:white}.items small{display:block;font:12px system-ui;color:#6c6c5c}.items p{margin:3px 0 0;font-size:13px}
+.items li img{float:left;width:46px;height:46px;margin:-2px 8px 0 -4px}.book img{width:24px;height:24px;vertical-align:-7px;margin:-2px 3px -2px -5px}
+.courtLink{display:flex;align-items:center;gap:10px;margin:4px 0 10px}.courtLink button{border-radius:8px;padding:8px 14px;background:#164b40;color:#fff9db;font-weight:bold}.courtLink small{font:12px system-ui;color:#6c6c5c}
 .book{display:flex;flex-wrap:wrap;gap:5px}.book li{border:1px solid #d6cfb6;border-radius:4px;padding:2px 8px;font-size:13px;background:white}.book .unknown{color:#aaa;background:#f3f0e4}
 .empty{color:#888}
 .works li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed #d8ccaa}
@@ -193,6 +195,7 @@ footer,#mapbar{bottom:var(--bottom)}
 .onLake #hud{display:none}
 .in #hud{background:#1d3a32e8;color:#fff3d4}.in #hCash{color:#ffd98a}.in #hTask{color:#ffe7b5}
 #templeIntro{border-radius:5px;min-height:0;min-width:0;padding:2px 8px;margin-top:6px;font-size:12px;box-shadow:none}
+#templeCourt{border-radius:5px;min-height:0;min-width:0;padding:2px 8px;margin-top:6px;font-size:12px;box-shadow:none;background:#164b40;color:#fff9db}
 #intro{color:#1b473d;background:#fffdf2;border-radius:12px;border:1px solid #d9c9a0;box-shadow:0 14px 60px #0b2a2c66;width:min(460px,92vw);padding:26px 28px 22px;user-select:text}
 #intro::backdrop{background:#0f2c2c88}
 #intro h2{margin:4px 0 12px;font-size:25px}
@@ -328,6 +331,29 @@ footer,#mapbar{bottom:var(--bottom)}
 .party #cineText{display:none}
 #summary{top:auto;bottom:calc(var(--bottom) + 120px);transform:translateX(-50%);padding:10px 14px;width:min(330px,88vw);pointer-events:none;box-shadow:0 8px 24px #0b2a2c40}
 #summary .sGrid{margin:4px 0}#summary .sGrid b{font-size:16px}#summary .sGrid span{padding:3px 2px}
+/* 神界小院 */
+body.inCourt>*:not(#court):not(canvas):not(#toasts):not(dialog):not(script):not(style){visibility:hidden!important}
+body.inCourt #toasts{z-index:25}
+#court{position:fixed;inset:0;z-index:20;touch-action:none;color:#1b473d;user-select:none;-webkit-user-select:none}
+#court[hidden]{display:none}
+#court .cTop{position:absolute;left:var(--left,16px);right:var(--right,16px);top:calc(var(--top,14px) + 4px);display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+#court .cTop>*{pointer-events:auto}#court h2{margin:2px 0 0;font-size:26px}
+#courtClose{border-radius:999px;padding:9px 16px;background:#164b40;color:#fff9db;font-weight:bold;border:0}
+#courtSets{position:absolute;top:calc(var(--top,14px) + 78px);left:var(--left,16px);right:var(--right,16px);list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+#courtSets li{pointer-events:auto;background:#fffdf2e8;border:1px solid #d9c9a0;border-radius:999px;padding:4px 11px;font:13px system-ui;cursor:pointer}
+#courtSets li.done{background:#2f6a5b;color:#fff;border-color:#2f6a5b}
+#courtHint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 112px);margin:0;background:#fffdf2ee;border:1px solid #e3d6b2;padding:7px 13px;border-radius:8px;width:max-content;max-width:min(560px,88vw);text-align:center;font-size:14px;line-height:1.5;pointer-events:none}
+#courtHint:empty{display:none}
+#courtBag{position:absolute;left:0;right:0;bottom:0;padding:12px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;overflow-x:auto;background:linear-gradient(#fbf5e400,#fbf5e4f2 26%);touch-action:pan-x}
+#courtBag button{flex:0 0 auto;width:76px;display:flex;flex-direction:column;align-items:center;gap:1px;background:#fffdf2;border:1px solid #d9c9a0;border-radius:10px;padding:3px 3px 6px;position:relative;font:12px system-ui;color:#1b473d;cursor:pointer}
+#courtBag button img{width:54px;height:54px}#courtBag button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70px}
+#courtBag button.on{outline:3px solid #2f6a5b;background:#eef7f0}
+#courtBag button i{position:absolute;top:2px;right:6px;font-style:normal;font-size:11px;color:#8a6a4a}
+#courtBag .r3{border-color:#d8a23a;background:#fff6dd}#courtBag .r2{border-color:#9cc2b4}
+#courtBag .empty{margin:0 auto;padding:18px;color:#6b7c74;font-size:14px}
+#courtPop{position:absolute;transform:translate(-50%,-100%);background:#fffdf2;border:1px solid #d9c9a0;border-radius:10px;padding:6px 6px 6px 12px;display:flex;gap:6px;align-items:center;box-shadow:0 8px 24px #0b2a2c40;white-space:nowrap}
+#courtPop[hidden]{display:none}#courtPop button{border-radius:7px;padding:6px 10px;font-size:13px}
+@media(max-width:600px){#court h2{font-size:21px}#courtSets{top:calc(var(--top,14px) + 66px)}#courtSets li{font-size:12px;padding:3px 9px}}
 </style>
 <body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><button id="backLake" title="回到西湖"></button>
 <div id="lakeUI"><div id="locale"></div><div id="pins" hidden></div><div id="zoom"></div><div id="mapbar"></div>

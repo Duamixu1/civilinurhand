@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {ITEMS,VILLAGERS,PROJECTS,TAGS,RANKS,MATS,SPOTS,item,villager,project,HOME,span} from './god.js'
+import {ITEMS,VILLAGERS,PROJECTS,TAGS,RANKS,MATS,SPOTS,SETS,item,villager,project,HOME,span} from './god.js'
+import {itemIcon} from './court-view.js'
 
 // 土地庙和建设项目的模型，跟场景里其他物件一样是低多边形、平涂。
 export const SHRINE=[-25,0,49]
@@ -233,9 +234,9 @@ export function townDecor(scene,m){
 const PAGES=[['folk','居民'],['gifts','供品'],['works','建设'],['fair','赛会']]
 const hearts=n=>'♥'.repeat(n)+'♡'.repeat(5-n)
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
-export function shrineUI(town,{onChange,onIntro,onLot}={}){
+export function shrineUI(town,{onChange,onIntro,onLot,onCourt}={}){
  document.body.insertAdjacentHTML('beforeend',`<dialog id="templeDlg" aria-labelledby="templeTitle">
- <div class="tTop"><div><h2 id="templeTitle">${HOME}土地庙</h2><p id="ledger"></p><button id="templeIntro">重看开场</button> <button id="templeLot">求签</button></div><button id="templeClose" title="关闭" aria-label="关闭">✕</button></div>
+ <div class="tTop"><div><h2 id="templeTitle">${HOME}土地庙</h2><p id="ledger"></p><button id="templeIntro">重看开场</button> <button id="templeLot">求签</button> <button id="templeCourt">神界小院</button></div><button id="templeClose" title="关闭" aria-label="关闭">✕</button></div>
  <div class="tTabs" role="tablist">${PAGES.map(([id,t])=>`<button role="tab" id="tab_${id}" data-page="${id}">${t}</button>`).join('')}</div>
  <div id="templeBody" role="tabpanel"></div></dialog><div id="toasts" aria-live="polite"></div>`)
  const dlg=document.getElementById('templeDlg'),body=document.getElementById('templeBody')
@@ -243,6 +244,7 @@ export function shrineUI(town,{onChange,onIntro,onLot}={}){
  document.getElementById('templeClose').onclick=()=>dlg.close()
  document.getElementById('templeIntro').onclick=()=>{dlg.close();onIntro?.()}
  document.getElementById('templeLot').onclick=()=>{dlg.close();onLot?.()}
+ document.getElementById('templeCourt').onclick=()=>{dlg.close();onCourt?.()}
  dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()})
  for(const [id] of PAGES)document.getElementById('tab_'+id).onclick=()=>{page=id;picking=null;render()}
  const ledger=()=>`第 ${town.day} 日 · 镇财 ${town.cash} 文 · 香火 ${town.incense} · ${span(town.fairIn)}后赛会开榜`
@@ -265,10 +267,12 @@ export function shrineUI(town,{onChange,onIntro,onLot}={}){
  function gifts(){
    const seen=ITEMS.filter(i=>town.seen[i.id]).length
    const inv=Object.entries(town.items)
-   return `<p class="wish">供桌上的东西可以赐给居民。各人喜好不同，送对了好感涨得多。</p>
+   const sets=SETS.filter(s=>town.hasSet(s.id)).map(s=>s.name)
+   return `<p class="wish">供桌上的东西可以赐给居民，也可以搬进神界小院摆着。摆齐一套有好处。</p>
+   <p class="courtLink"><button data-court>去神界小院</button><small>院里摆着 ${town.court.length} 件${sets.length?' · 已摆齐「'+sets.join('」「')+'」':''}</small></p>
    <h3>供桌</h3>${inv.length?'<ul class="items">'+inv.map(([id,n])=>{const it=item(id)
-     return `<li class="r${it.rank}"><b>${it.name}</b><small>${RANKS[it.rank]} · ${TAGS[it.tag]} · ×${n}</small><p>${it.text}</p></li>`}).join('')+'</ul>':'<p class="empty">还空着。</p>'}
-   <h3>图鉴 ${seen}/${ITEMS.length}</h3><ul class="book">${ITEMS.map(i=>town.seen[i.id]?`<li class="r${i.rank}">${i.name}</li>`:'<li class="unknown">？</li>').join('')}</ul>`
+     return `<li class="r${it.rank}"><img alt="" src="${itemIcon(id)}"><b>${it.name}</b><small>${RANKS[it.rank]} · ${TAGS[it.tag]} · ×${n}</small><p>${it.text}</p></li>`}).join('')+'</ul>':'<p class="empty">还空着。</p>'}
+   <h3>图鉴 ${seen}/${ITEMS.length}</h3><ul class="book">${ITEMS.map(i=>town.seen[i.id]?`<li class="r${i.rank}"><img alt="" src="${itemIcon(i.id)}">${i.name}</li>`:'<li class="unknown">？</li>').join('')}</ul>`
  }
  function works(){
    const goal=town.chapter?.build
@@ -296,6 +300,7 @@ export function shrineUI(town,{onChange,onIntro,onLot}={}){
  }
  body.addEventListener('click',e=>{
    const b=e.target.closest('button');if(!b||b.disabled)return
+   if(b.dataset.court!=null){dlg.close();onCourt?.();return}
    if(b.dataset.who){picking=picking===b.dataset.who?null:b.dataset.who;render()}
    else if(b.dataset.give){
      const r=town.give(picking,b.dataset.give);note[picking]=r.text;picking=null;render();onChange?.()
