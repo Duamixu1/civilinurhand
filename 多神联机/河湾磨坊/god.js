@@ -124,6 +124,7 @@ export class Town{
    this.stats={answered:0,missed:0,miracles:0,hearts:0}
    this.rivals=RIVALS.map((r,i)=>({cash:0,week:0,built:[],hearts:i%3+1}))
    Object.assign(this,save)
+   this.dayLength=120
    for(const v of VILLAGERS){this.points[v.id]??=0;this.work[v.id]??=0}
    this.events=[];this.touched={};this.g=null;this.seen0=null
    this.prayers=[];this.news=null;this.boost=0;this.cool=3;this.nextId=1;this.quiet=false
@@ -438,7 +439,8 @@ export class Town{
    for(const r of this.rivals)r.week=0
  }
  toJSON(){
-   const {events,touched,g,seen0,snapshot,prayers,news,boost,cool,quiet,...rest}=this
+   // 一天多长由版本决定，不进存档。
+   const {events,touched,g,seen0,snapshot,prayers,news,boost,cool,quiet,dayLength,...rest}=this
    return rest
  }
  save(store){try{store.setItem(KEY,JSON.stringify(this))}catch{}}
