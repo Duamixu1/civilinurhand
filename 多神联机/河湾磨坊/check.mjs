@@ -2,7 +2,7 @@ import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 import {strict as check} from 'node:assert'
 import {Mill} from './play.js'
-import {Town,VILLAGERS,ITEMS,KEY,QUESTS,TUT_DONE,SPOTS} from './god.js'
+import {Town,VILLAGERS,ITEMS,KEY,QUESTS,TUT_DONE,SPOTS,HOUR,DAYMS,AWAY_CAP} from './god.js'
 import fs from 'node:fs'
 fs.mkdirSync('proof',{recursive:true})
 const regions=JSON.parse(fs.readFileSync('app/src/main/assets/west-lake.json'))
@@ -63,7 +63,31 @@ check(port.done.every(n=>n>10))
  check.equal(t.totalHearts,0)
  check(VILLAGERS.every(v=>t.points[v.id]===0))
  check(t.cash>0&&t.cash===t.earned)
+}
+// 现实时间：早上 5 点换日，周日晚 8 点开榜。离开时镇子照常进账，回来时有一张信；一次最多补三天。
+{
+ const t=new Town();t.welcome();t.skipTutorial()
+ const thu=new Date(2026,11,17,12,0).getTime()
+ t.clockTo(thu)
+ check.equal(t.day,1);check.equal(t.clock,7*3600);check.equal(t.daysToFair,4)
+ t.clockTo(thu+5*HOUR,0,false)
+ check(t.cash>0&&!t.events.some(e=>e.type==='away'))
+ t.events=[]
+ t.clockTo(thu+DAYMS,0,true)
  check.equal(t.day,2)
+ const a=t.events.find(e=>e.type==='away')?.report
+ check(a&&a.dawns===1&&a.earned>0&&a.secs>=19*3600)
+ check(!t.events.some(e=>e.type==='summary'),'no live summary while away')
+ t.clockTo(new Date(2026,11,20,21,0).getTime())
+ check.equal(t.fairs,1);check.equal(t.day,4)
+ const cash=t.cash,day=t.day
+ t.clockTo(t.at+20*DAYMS)
+ check.equal(t.day,day+20)
+ check(t.cash-cash<=AWAY_CAP/3600*300,'offline income is capped')
+ t.events=[]
+ // 时间不能往回拨。
+ const at=t.at;t.clockTo(at-DAYMS);check.equal(t.at,at)
+ check.equal(new Town(JSON.parse(JSON.stringify(t))).at,at)
 }
 const SHOPS=['tofu','port','teahouse','winehouse']
 {
@@ -89,11 +113,11 @@ const SHOPS=['tofu','port','teahouse','winehouse']
  check(t.give('runner','jian').n<0)
  check.equal(t.items.jian,undefined)
  check.equal(t.canBuild('gate'),'要先修缮土地庙')
- t.cash=1000;t.incense=100
+ t.cash=100000;t.incense=100
  check.equal(t.canBuild('shrine2'),'漂木不足')
- t.mats={wood:9,stone:9,bamboo:9,blossom:9,light:9}
+ t.mats={wood:20,stone:20,bamboo:20,blossom:20,light:20}
  check.equal(t.build('shrine2'),'')
- check.deepEqual([t.mats.wood,t.mats.stone],[6,6])
+ check.deepEqual([t.mats.wood,t.mats.stone],[14,14])
  check(t.canBuild('gate').includes('3♥'))
  for(const v of VILLAGERS.slice(0,3))t.points[v.id]=75
  check.equal(t.build('gate'),'')
@@ -113,7 +137,7 @@ const SHOPS=['tofu','port','teahouse','winehouse']
  check(t.prayers.every(p=>t.here(p.kind==='bridge'?'porter':p.kind==='grind'?'master':'cook')))
  check(t.goal().includes('漂木'))
  check(t.tip()[0].length>0,'money tip after the tutorial')
- t.cash=80;t.mats.wood=2;t.mats.stone=2
+ t.cash=3200;t.mats.wood=4;t.mats.stone=4
  check.deepEqual(t.tip()[1],'works')
  check.equal(t.build('tofu'),'')
  check(t.here('maker')&&t.open(1))
@@ -207,14 +231,16 @@ const SHOPS=['tofu','port','teahouse','winehouse']
  const dry=t.price(0,false)
  t.decide(1)
  check(t.rain&&t.price(0,false)<dry&&!t.news)
- t.earn(300);g.tick(1/30);t.observe(g,1/30)
+ t.earn(10000);g.tick(1/30);t.observe(g,1/30)
  check.equal(t.level,2)
 }
 {
- const t=new Town(),g=new Mill()
- t.dayLength=10
- for(let n=0;n<30*80&&!t.fairs;n++){g.tick(1/30);t.observe(g,1/30)}
- check.equal(t.day,6)
+ const t=new Town()
+ t.clockTo(new Date(2026,11,17,12,0).getTime())
+ t.clockTo(new Date(2026,11,20,19,59).getTime())
+ check.equal(t.fairs,0)
+ t.clockTo(new Date(2026,11,20,20,1).getTime())
+ check.equal(t.day,4)
  check.equal(t.fairs,1)
  check.equal(t.results.rows.length,8)
  check.deepEqual(t.results.rows.map(r=>r.rank),[1,2,3,4,5,6,7,8])
@@ -223,12 +249,14 @@ const SHOPS=['tofu','port','teahouse','winehouse']
 }
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 // 主流程跳过开场介绍；介绍本身单独测。
+const FIXED=new Date(2026,11,17,14,0)
 const skipIntro=key=>{if(!localStorage.getItem(key))localStorage.setItem(key,'{"greeted":true,"tut":7,"quest":6,"built":["tofu","port","teahouse","winehouse"]}')}
 try{
  {
   const page=await browser.newPage({viewport:{width:1280,height:800}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
+  await page.clock.setFixedTime(FIXED)
   await page.goto(new URL('./河湾磨坊.html',import.meta.url).href)
   await page.waitForSelector('#cine:not([hidden])')
   await page.waitForFunction(()=>document.getElementById('cineText').textContent.includes('河湾'))
@@ -297,7 +325,8 @@ try{
   const page=await browser.newPage({viewport:{width:1280,height:800}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.addInitScript(key=>localStorage.setItem(key,'{"greeted":true,"tut":7,"quest":1,"cash":90,"mats":{"wood":2,"stone":2,"bamboo":0,"blossom":0,"light":0}}'),KEY)
+  await page.addInitScript(key=>localStorage.setItem(key,'{"greeted":true,"tut":7,"quest":1,"cash":3300,"mats":{"wood":4,"stone":4,"bamboo":0,"blossom":0,"light":0}}'),KEY)
+  await page.clock.setFixedTime(FIXED)
   await page.goto(new URL('./河湾磨坊.html?quiet',import.meta.url).href)
   await page.click('#showPlaces');await page.click('#goTown')
   await page.waitForSelector('body:not(.onLake)',{state:'attached'})
@@ -323,8 +352,8 @@ try{
   const page=await browser.newPage({viewport:{width:w,height:h},isMobile:w<900,hasTouch:w<900})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.addInitScript(skipIntro,KEY)
-  await page.goto(new URL('./河湾磨坊.html?day=45&news',import.meta.url).href)
+  await page.addInitScript(skipIntro,KEY+'-admin')
+  await page.goto(new URL('./河湾磨坊-管理.html?at=2026-12-17T04:59:10&speed=1&news',import.meta.url).href)
   await page.click('#showPlaces');await page.click('#goTown')
   await page.waitForSelector('.prayer:not([hidden])',{timeout:30000})
   const incense=+(await page.innerText('#hIncense'))
@@ -350,7 +379,8 @@ try{
   await page.addInitScript(skipIntro,KEY)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(new URL('./河湾磨坊.html?quiet&day=900',import.meta.url).href)
+  await page.clock.setFixedTime(FIXED)
+  await page.goto(new URL('./河湾磨坊.html?quiet',import.meta.url).href)
   await page.waitForSelector('#build svg',{timeout:5000,state:'attached'})
   async function snap(name){
     await page.waitForTimeout(600)
@@ -539,7 +569,8 @@ try{
  await mobile.addInitScript(skipIntro,KEY)
  const problems=[]
  mobile.on('pageerror',e=>problems.push(e.message))
- await mobile.goto(new URL('./河湾磨坊.html?quiet&day=900',import.meta.url).href)
+ await mobile.clock.setFixedTime(FIXED)
+ await mobile.goto(new URL('./河湾磨坊.html?quiet',import.meta.url).href)
  await mobile.tap('#showPins')
  await mobile.waitForSelector('#pin4')
  const pt=await mobile.locator('#pin4').boundingBox()

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Sparkles,HandHelping,createElement} from 'lucide'
-import {PRAYERS,villager,item,HOME} from './god.js'
+import {PRAYERS,villager,item,HOME,MATS,span} from './god.js'
 
 // 祈愿泡泡挂在居民头顶，按相机投影到屏幕上。点开可以亲手去帮，或者花香火施神迹。
 export function prayerView(town,{m,cam,go,visible,burst}){
@@ -8,7 +8,8 @@ export function prayerView(town,{m,cam,go,visible,burst}){
  <div id="prayPop" hidden><p class="pWho"></p><p class="pText"></p><p class="pHow"></p><div class="pBtns"><button id="prayGo"></button><button id="prayCast"></button></div></div>
  <dialog id="newsDlg" aria-labelledby="newsTitle"><p class="iStep">急报</p><h2 id="newsTitle"></h2><p id="newsText"></p><div id="newsBtns"></div><p id="newsLeft"></p></dialog>
  <div id="summary" hidden></div>
- <dialog id="fairDlg" aria-labelledby="fairTitle"><p class="iStep">赛会揭晓</p><h2 id="fairTitle"></h2><ol id="fairRows"></ol><p id="fairPrize"></p><div class="iBtns"><button id="fairOk">回河湾</button></div></dialog>`)
+ <dialog id="fairDlg" aria-labelledby="fairTitle"><p class="iStep">赛会揭晓</p><h2 id="fairTitle"></h2><ol id="fairRows"></ol><p id="fairPrize"></p><div class="iBtns"><button id="fairOk">回河湾</button></div></dialog>
+ <dialog id="awayDlg" aria-labelledby="awayTitle"><p class="iStep">你不在的时候</p><h2 id="awayTitle"></h2><ul id="awayRows"></ul><div class="iBtns"><button id="awayOk">回来了</button></div></dialog>`)
  const $=id=>document.getElementById(id),layer=$('prayers'),pops=$('pops'),pop=$('prayPop')
  const bubbles=new Map(),v=new T.Vector3()
  let chosen=null
@@ -90,6 +91,24 @@ export function prayerView(town,{m,cam,go,visible,burst}){
    if(!$('fairDlg').open)$('fairDlg').showModal()
  }
  $('fairOk').onclick=()=>$('fairDlg').close()
+ // 回来时的一张信：镇子自己做了多少生意，谁来过，捡到了什么。
+ let later=null
+ function away(a){
+   $('awayTitle').textContent='离开了 '+span(a.secs*1000)+'，河湾照常过日子'
+   const mats=Object.entries(a.mats).map(([k,n])=>MATS[k]+'×'+n).join('、')
+   const rows=[
+     ['coin','铺子照常开着，进账 <b>'+a.earned+'</b> 文'],
+     a.dawns&&['sun','过了 '+a.dawns+' 个早晨，现在是第 '+town.day+' 日'],
+     a.incense&&['flame','香火 +'+a.incense],
+     mats&&['mat','岸边冲上来 '+mats],
+     ...a.gifts.slice(0,4).map(g=>['gift',g]),
+     a.gifts.length>4&&['gift','……还有 '+(a.gifts.length-4)+' 位来过'],
+     a.fair&&['fair','第 '+a.fair.fair+' 届赛会已经开榜：河湾第 '+a.fair.rank+' 名'],
+   ].filter(Boolean)
+   $('awayRows').innerHTML=rows.map(([k,t])=>`<li class="${k}">${t}</li>`).join('')
+   if(!$('awayDlg').open)$('awayDlg').showModal()
+ }
+ $('awayOk').onclick=()=>{$('awayDlg').close();if(later){fair(later);later=null}}
  return {
    showNews,
    // 只处理泡泡要用的事件，其余留给提示条。
@@ -107,7 +126,8 @@ export function prayerView(town,{m,cam,go,visible,burst}){
      if(e.type==='pick'||e.type==='day')return true
      if(e.type==='visit'){const o=anchor(e.who);if(o&&burst){o.getWorldPosition(v);v.y+=3;burst(v.clone(),0xffd36b)}return false}
      if(e.type==='summary'){summary(e.summary);return true}
-     if(e.type==='fair'){fair(e.results);return false}
+     if(e.type==='away'){away(e.report);return true}
+     if(e.type==='fair'){if($('awayDlg').open){later=e.results;return true}fair(e.results);return !e.text}
      if(e.type==='news'){return false}
      return false
    },

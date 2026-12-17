@@ -225,15 +225,22 @@ footer,#mapbar{bottom:var(--bottom)}
 .pop{position:absolute;transform:translate(-50%,-100%);font:bold 16px system-ui;pointer-events:none;animation:popUp 1.4s ease-out forwards;text-shadow:0 1px 0 #fff,0 0 6px #fff}
 .pop.gain{color:#b47812}.pop.magic{color:#7a3fc0;font-size:18px}
 @keyframes popUp{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-46px}}
-#newsDlg,#fairDlg{color:#1b473d;background:#fffdf2;border-radius:12px;border:1px solid #d9c9a0;box-shadow:0 14px 60px #0b2a2c66;width:min(440px,92vw);padding:22px 24px 18px}
-#newsDlg::backdrop,#fairDlg::backdrop{background:#0f2c2c77}
-#newsDlg h2,#fairDlg h2{margin:4px 0 10px;font-size:23px}
+#newsDlg,#fairDlg,#awayDlg{color:#1b473d;background:#fffdf2;border-radius:12px;border:1px solid #d9c9a0;box-shadow:0 14px 60px #0b2a2c66;width:min(440px,92vw);padding:22px 24px 18px}
+#newsDlg::backdrop,#fairDlg::backdrop,#awayDlg::backdrop{background:#0f2c2c77}
+#newsDlg h2,#fairDlg h2,#awayDlg h2{margin:4px 0 10px;font-size:23px}
 #newsText{line-height:1.7;margin:0 0 14px}
 #newsBtns{display:flex;flex-direction:column;gap:8px}
 #newsBtns button{border-radius:8px;padding:11px 14px;font-weight:bold;justify-content:flex-start}
 #newsBtns button:first-child:not(:disabled){background:#164b40;color:#fff9db}
 #newsLeft{margin:10px 0 0;font:12px system-ui;color:#8a6a4a}
 #fairRows{list-style:none;padding:0;margin:0}
+#awayDlg h2{font-size:20px}
+#awayRows{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:6px}
+#awayRows li{background:#f6efd9;border-radius:8px;padding:8px 12px 8px 34px;position:relative;line-height:1.5}
+#awayRows li::before{position:absolute;left:11px;top:8px}
+#awayRows .coin::before{content:'文'}#awayRows .sun::before{content:'☀'}#awayRows .flame::before{content:'香'}
+#awayRows .mat::before{content:'❖'}#awayRows .gift::before{content:'♥';color:#d0566b}#awayRows .fair::before{content:'榜'}
+#awayRows b{font-size:17px;color:#164b40}
 #fairRows li{display:grid;grid-template-columns:28px 1fr auto auto;gap:8px;align-items:center;padding:5px 8px;border-radius:5px}
 #fairRows li:nth-child(odd){background:#f6f1df}#fairRows .home{background:#ffe7c4!important;outline:1px solid #e0a53e}
 #fairRows span{font-weight:900;color:#ae3926;text-align:center}#fairRows small{font:12px system-ui;color:#6b6b5b}#fairRows em{font-style:normal;font-weight:bold}

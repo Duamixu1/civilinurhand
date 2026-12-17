@@ -21,7 +21,11 @@ if(!process.argv.includes('--web')){
    console.log(name,data.byteLength)
  }
 }
+// 网页版打两份：玩家版只走现实时间；管理员版多一个时间面板，能快进、跳到明早或开榜，存档另放。
 if(fs.existsSync('web.js')){
- const js=(await build({bundle:true,entryPoints:['web.js'],minify:true,write:false})).outputFiles[0].text
- fs.writeFileSync("河湾磨坊.html",fs.readFileSync("page.html","utf8").replace('/*bundle*/',()=>js))
+ const page=fs.readFileSync("page.html","utf8")
+ for(const [entry,out] of [['web.js','河湾磨坊.html'],['admin.js','河湾磨坊-管理.html']]){
+   const js=(await build({bundle:true,entryPoints:[entry],minify:true,write:false})).outputFiles[0].text
+   fs.writeFileSync(out,page.replace('/*bundle*/',()=>js))
+ }
 }

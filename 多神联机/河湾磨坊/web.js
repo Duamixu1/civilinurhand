@@ -10,6 +10,7 @@ import {Ship,Scale,Flame,Leaf} from 'lucide'
 import {Soup,Package,HandHelping} from 'lucide'
 import {Users,Gift,Landmark,Trophy} from 'lucide'
 import {Town,KEY,villager,TAGS} from './god.js'
+import {clock} from './clock.js'
 import {townDecor,shrineUI,SHRINE} from './shrine-view.js'
 import {hud} from './hud.js'
 import {cinematic,coach,board,pickups,lotView} from './story-view.js'
@@ -26,17 +27,18 @@ for(const [name,part] of Object.entries(m)){
  scene.add(part);part.receiveShadow=part.castShadow=true
 }
 const query=new URLSearchParams(location.search)
+// 时间和现实同步，玩家调不了；管理员版（河湾磨坊-管理.html）换了钟，存档也另放。
+const SAVE=clock.key||KEY
 // ?fresh 清空存档后从地址里去掉，免得刷新时又清一次。
 if(query.has('fresh')){
- localStorage.removeItem(KEY)
+ localStorage.removeItem(SAVE)
  const url=new URL(location.href);url.searchParams.delete('fresh');history.replaceState(null,'',url)
 }
-const town=Town.load(localStorage)
-if(query.has('day'))town.dayLength=Math.max(5,+query.get('day')||120)
+const town=Town.load(localStorage,SAVE)
 town.quiet=query.has('quiet')
-if(query.has('news'))town.newsAt=0
+if(clock.news)town.newsAfter=0
 const decor=townDecor(scene,m)
-const saveTown=()=>town.save(localStorage)
+const saveTown=()=>town.save(localStorage,SAVE)
 setInterval(saveTown,5000)
 addEventListener('pagehide',saveTown)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveTown()})
@@ -44,8 +46,21 @@ const sun=new T.DirectionalLight(0xffebcb,2.35)
 sun.position.set(-32,60,26);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-72,right:105,top:85,bottom:-93,near:1,far:180})
 sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.026;sun.shadow.bias=-.00018;sun.shadow.radius=3
-scene.add(new T.HemisphereLight(0xfff8e4,0xc3cfdf,1.83),sun)
+const sky=new T.HemisphereLight(0xfff8e4,0xc3cfdf,1.83)
+scene.add(sky,sun)
 scene.background=new T.Color(0xd9eae1)
+// 天色跟着现实的钟点走：白天亮，傍晚泛暖，夜里偏蓝但看得清。
+const DAYSKY=[new T.Color(0xd9eae1),new T.Color(0xfff8e4),new T.Color(0xffebcb)]
+const DUSK=[new T.Color(0xf0c9a0),new T.Color(0xffd9b0),new T.Color(0xffb27a)]
+const NIGHT=[new T.Color(0x34486a),new T.Color(0xb8c8ff),new T.Color(0x9fb4ff)]
+function daylight(){
+ const h=(town.clock/3600+5)%24
+ const up=Math.min(1,Math.max(0,(h-5)/2)),down=Math.min(1,Math.max(0,(20-h)/2))
+ const day=Math.min(up,down),dusk=h>12?Math.max(0,1-Math.abs(h-18.5)/1.5):Math.max(0,1-Math.abs(h-6)/1.2)
+ const mix=i=>NIGHT[i].clone().lerp(DAYSKY[i],day).lerp(DUSK[i],dusk*.55)
+ scene.background.copy(mix(0));sky.color.copy(mix(1));sun.color.copy(mix(2))
+ sky.intensity=1.0+.83*day;sun.intensity=.7+1.65*day
+}
 const ground=new T.Mesh(new T.PlaneGeometry(500,500),new T.ShadowMaterial({opacity:.18}))
 ground.rotation.x=-Math.PI/2;ground.position.y=-5.33;ground.receiveShadow=true;scene.add(ground)
 const boards=Array.from({length:9},(_,i)=>{const b=m.board.clone();scene.add(b);b.position.set(i-4,.22,10);return b})
@@ -358,8 +373,13 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEve
    else{zone=2;updateUI();home()}
  }
 })
+let realAt=Date.now(),back=true
 function draw(now){
  const dt=Math.min(.07,(now-last)*.001);last=now
+ // 现实的钟往前走；离开超过一分钟（或管理员跳了时间）回来时，结一张「你不在的时候」。
+ const real=Date.now();back||=real-realAt>60e3;realAt=real
+ town.clockTo(clock.now(),dt,back||clock.jumped);back=clock.jumped=false
+ daylight()
  const old=g.bridge,spin=g.angle
  if(hold)g.push(dt*2.4)
  if(!$('restart').open){g.tick(dt);town.observe(g,dt)}

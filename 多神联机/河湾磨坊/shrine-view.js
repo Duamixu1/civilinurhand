@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {ITEMS,VILLAGERS,PROJECTS,TAGS,RANKS,MATS,SPOTS,item,villager,project,HOME} from './god.js'
+import {ITEMS,VILLAGERS,PROJECTS,TAGS,RANKS,MATS,SPOTS,item,villager,project,HOME,span} from './god.js'
 
 // 土地庙和建设项目的模型，跟场景里其他物件一样是低多边形、平涂。
 export const SHRINE=[-25,0,49]
@@ -245,7 +245,7 @@ export function shrineUI(town,{onChange,onIntro,onLot}={}){
  document.getElementById('templeLot').onclick=()=>{dlg.close();onLot?.()}
  dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()})
  for(const [id] of PAGES)document.getElementById('tab_'+id).onclick=()=>{page=id;picking=null;render()}
- const ledger=()=>`第 ${town.day} 日 · 镇财 ${town.cash} 文 · 香火 ${town.incense} · 赛会还有 ${town.daysToFair} 日`
+ const ledger=()=>`第 ${town.day} 日 · 镇财 ${town.cash} 文 · 香火 ${town.incense} · ${span(town.fairIn)}后赛会开榜`
  function folk(){
    const w=town.wish&&villager(town.wish.who)
    const inv=Object.entries(town.items)
@@ -281,8 +281,8 @@ export function shrineUI(town,{onChange,onIntro,onLot}={}){
  }
  function fair(){
    const rows=town.table(),r=town.results
-   return `<p class="wish">每五日一届赛会，西湖八镇比本周进账、建设和人望（每颗心算 10 分）。其余七镇由各自的神按同一张建设表经营。</p>
-   <p class="score">本周河湾：进账 ${town.week} + 建设 ${town.buildValue} + 人望 ${10*town.totalHearts} = <b>${town.score()}</b>　· 还有 ${town.daysToFair} 日开赛</p>
+   return `<p class="wish">每周日晚八点赛会开榜，西湖八镇比这一周的进账、建设和人望（每颗心算 100 分）。其余七镇由各自的神按同一张建设表经营。</p>
+   <p class="score">本周河湾：进账 ${town.week} + 建设 ${town.buildValue} + 人望 ${100*town.totalHearts} = <b>${town.score()}</b>　· ${span(town.fairIn)}后开榜</p>
    <ol class="rank">${rows.map(x=>`<li class="${x.home?'home':''}"><span>${x.rank}</span><b>${x.name}</b><small>${x.god}</small><em>${x.score}</em></li>`).join('')}</ol>
    ${r?`<h3>上一届（第 ${r.fair} 届）</h3><p>河湾列第 ${r.rank} 名，得${item(r.prize).name}，香火 +${r.incense}。</p>`:''}`
  }

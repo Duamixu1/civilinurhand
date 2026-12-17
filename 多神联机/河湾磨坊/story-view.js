@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {SHRINE} from './shrine-view.js'
-import {HOME,MATS,SPOTS,SPECIAL,TUT_DONE} from './god.js'
+import {HOME,MATS,SPOTS,SPECIAL,TUT_DONE,span} from './god.js'
 
 const V=(...a)=>new T.Vector3(...a)
 // 开场：从西湖高空推到河湾，依次看过断桥、磨坊、东街、南埠的空地，最后落在土地庙。
@@ -71,7 +71,7 @@ const STEPS=[
  {text:'钱就是从这条路上来的：阿桂送豆子，石老爹磨成浆，车送到浆摊，一碗 10 文。石老爹推不动了，点他的祈愿，选「亲手去帮」。',at:'prayer'},
  {text:'按住「推磨」，或在磨盘上左右拖。推得越快，浆出得越快，钱也来得越快。',at:'#palm'},
  {text:'漂亮！回到河湾（在磨坊里就点「回河湾」）。河里漂来一段木头在发光，点它收进庙里，开铺子要用。',at:'pick'},
- {text:'这是赛会榜，比的是五天的进账、建设和人望。不用急，镇子自己也在过日子。每天记得去庙里求一支签，看看今天的运气。',at:'#board',button:'知道了，慢慢来'}
+ {text:'这是赛会榜，比一周的进账、建设和人望，每周日晚八点开榜。这里的时间和现实一样走，你不在时镇子照常做生意。得空来看看，求一支签就好。',at:'#board',button:'知道了，慢慢来'}
 ]
 export function coach(town,{find,onDone}){
  document.body.insertAdjacentHTML('beforeend',`<div id="coach" hidden><i id="finger"></i><div id="coachCard"><p class="iStep" id="coachStep"></p><p id="coachText"></p><div class="cBtns"><button id="coachSkip">跳过指引</button><button id="coachOk" hidden></button></div></div></div>`)
@@ -113,7 +113,7 @@ export function board(town,{open}){
      if(now-last<400)return
      last=now
      const rows=town.table(),me=rows.find(r=>r.home)
-     $('bLeft').textContent=town.daysToFair+' 日后开赛'
+     $('bLeft').textContent=span(town.fairIn)+'后开榜'
      const show=rows.filter(r=>r.rank<=3||Math.abs(r.rank-me.rank)<=1||r.home)
      const out=show.map(r=>{
        const moved=prev[r.name]&&prev[r.name]!==r.rank?(prev[r.name]>r.rank?' up':' down'):''
