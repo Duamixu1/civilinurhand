@@ -33,21 +33,22 @@ export function prayerView(town,{m,cam,go,visible,burst}){
  function open(id){
    const p=town.prayers.find(p=>p.id===id);if(!p)return
    chosen=id
+   if(town.tut===0&&p.tut)town.tut=1
    const d=PRAYERS[p.kind],who=villager(d.who)
    pop.querySelector('.pWho').textContent=who.name+' · '+who.role
    pop.querySelector('.pText').textContent='“'+d.text+'”'
-   pop.querySelector('.pHow').textContent='亲手：'+d.how+'。好感 +6，香火 +2。'
+   pop.querySelector('.pHow').textContent='亲手：'+d.how+'。好感 +6，香火 +2，有时得灵光。'
    icon($('prayCast'),Sparkles,'神迹·'+d.miracle+'（香火 '+d.cost+'）')
    pop.hidden=false;place()
  }
- function close(){chosen=null;pop.hidden=true}
+ function close(){chosen=null;pop.hidden=true;if(town.tut===1)town.tut=0}
  function place(){
    const b=bubbles.get(chosen);if(!b)return
    const r=b.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight
    pop.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px'
    pop.style.top=(r.bottom+h+12<innerHeight?r.bottom+8:Math.max(8,r.top-h-8))+'px'
  }
- $('prayGo').onclick=()=>{const p=town.prayers.find(p=>p.id===chosen);close();if(p)go(PRAYERS[p.kind].go)}
+ $('prayGo').onclick=()=>{const p=town.prayers.find(p=>p.id===chosen);close();if(p){if(p.tut&&town.tut<2)town.tut=2;go(PRAYERS[p.kind].go)}}
  $('prayCast').onclick=()=>{
    const why=town.cast(chosen)
    if(why)town.say('miss',why);close()

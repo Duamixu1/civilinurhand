@@ -46,14 +46,20 @@ export const VILLAGERS=[
 ]
 export const villager=id=>VILLAGERS.find(v=>v.id===id)
 // [摊位, 每份基础价, 卖家]：豆浆、豆腐、鱼宴、茶。
-export const SALES=[['market',0,4,'cook'],['market',1,6,'maker'],['harbor',0,9,'host'],['harbor',1,7,'teaHost']]
+export const SALES=[['market',0,10,'cook'],['market',1,14,'maker'],['harbor',0,14,'host'],['harbor',1,11,'teaHost']]
+// 开局只有挑夫、磨坊和豆浆摊。其余铺子攒够镇财和灵材才开张，居民随铺子搬来。
+export const FOUNDERS=['porter','master','cook']
 export const PROJECTS=[
- {id:'lanterns',name:'东街挂灯',cost:80,value:80,text:'热浆、豆腐每份多卖 2 文。'},
- {id:'peach',name:'镇前补种桃树',cost:120,value:110,text:'每天多收 2 份香火。'},
- {id:'yard',name:'南埠货栈',cost:160,value:150,text:'鱼宴、茶每份多卖 3 文。'},
- {id:'shrine2',name:'修缮土地庙',cost:60,incense:25,value:100,text:'居民上供的机会更高。'},
- {id:'gate',name:'镇口牌坊',cost:400,incense:20,friends:3,value:480,after:'shrine2',text:'所有买卖多赚一成。'},
- {id:'shrine3',name:'土地重塑金身',cost:200,incense:70,value:240,after:'shrine2',text:'每天香火加倍，供品更容易出珍品。'}
+ {id:'tofu',name:'开豆腐铺',shop:true,cost:80,mats:{wood:2,stone:2},value:120,moves:['maker'],text:'周师傅搬来。车夫可以把浆送去压豆腐，一份卖 14 文。'},
+ {id:'port',name:'开南埠水市',shop:true,cost:150,mats:{wood:4,bamboo:2},value:160,moves:['ferryman','runner'],text:'乌篷船开航，老鲁和小满搬来，鱼和茶顺水而来。没有店的货，只能半价卖给过路客商。'},
+ {id:'shrine2',name:'修缮土地庙',cost:80,incense:10,mats:{wood:3,stone:3},value:100,text:'居民上供的机会更高。'},
+ {id:'teahouse',name:'建茶馆',shop:true,cost:240,mats:{bamboo:3,blossom:2},value:200,after:'port',moves:['teaHost'],text:'陆七搬来，茶在自家茶馆卖足价。'},
+ {id:'winehouse',name:'建酒楼',shop:true,cost:320,mats:{wood:4,stone:3},value:240,after:'port',moves:['host'],text:'钱掌柜搬来，鲜鱼在自家酒楼卖足价。'},
+ {id:'lanterns',name:'东街挂灯',cost:120,mats:{bamboo:3,blossom:2},value:100,text:'热浆、豆腐每份多卖 3 文。'},
+ {id:'yard',name:'南埠货栈',cost:200,mats:{wood:4,bamboo:3},value:160,after:'port',text:'鱼宴、茶每份多卖 4 文。'},
+ {id:'peach',name:'镇前补种桃树',cost:160,mats:{blossom:4},value:120,text:'香火回得更快。'},
+ {id:'gate',name:'镇口牌坊',cost:500,incense:20,mats:{stone:5,light:3},friends:3,value:480,after:'shrine2',text:'所有买卖多赚一成。'},
+ {id:'shrine3',name:'土地重塑金身',cost:260,incense:40,mats:{light:6},value:260,after:'shrine2',text:'香火回得快一倍，供品更容易出珍品。'}
 ]
 export const project=id=>PROJECTS.find(p=>p.id===id)
 export const RIVALS=[
@@ -80,38 +86,54 @@ export const PRAYERS={
 export const LEVELS=[[0,'冷清'],[250,'渐旺'],[800,'热闹'],[2000,'繁华'],[4500,'鼎盛']]
 // 急报：每天一件要你拿主意的事。超时不理，按第二个选项算。
 export const NEWS=[
- {id:'river',title:'江神压价',text:'龙山江口的江神派了商船来，要按八成价包下河湾今天的鲜鱼。',choices:[
+ {id:'river',needs:'winehouse',title:'江神压价',text:'龙山江口的江神派了商船来，要按八成价包下河湾今天的鲜鱼。',choices:[
    {text:'答应，先拿现钱',need:{},do:t=>{t.earn(120);t.raise('host',-8,'鱼被人包了去');return '进账 120 文。钱掌柜憋着一肚子气。'}},
    {text:'婉拒，鱼留给自家酒楼',need:{},do:t=>{t.raise('host',6,'你替酒楼留住了鱼');t.rivals[2].week+=120;return '钱掌柜很感激。江神转身把鱼卖给了别人，江口本周多赚 120。'}}]},
  {id:'rain',title:'乌云压城',text:'西边乌云压过来了，看样子要下一场大雨，东街的摊子怕是要收。',choices:[
    {text:'施法挡雨（香火 6）',need:{incense:6},do:t=>{t.incense-=6;return '雨绕着河湾下到了别处。'}},
    {text:'由它下',need:{},do:t=>{t.rain=true;return '下雨了。今天东街的热浆和豆腐只卖六成价。'}}]},
- {id:'poet',title:'书生题诗',text:'一位过路书生在茶馆喝多了，想在白墙上题一首诗，只要一顿饭钱。',choices:[
+ {id:'poet',needs:'teahouse',title:'书生题诗',text:'一位过路书生在茶馆喝多了，想在白墙上题一首诗，只要一顿饭钱。',choices:[
    {text:'请他题（30 文）',need:{cash:30},do:t=>{t.cash-=30;t.raise('teaHost',10,'墙上多了一首好诗');t.gain('paper');return '诗题好了，陆七高兴得把诗笺也供到了庙里。'}},
    {text:'打发他走',need:{},do:t=>{t.rivals[6].week+=60;return '书生去了孤山，在那边题了诗。'}}]},
  {id:'beggar',title:'庙前小乞儿',text:'庙门口蹲着一个小乞儿，盯着供桌上的糕点看。',choices:[
    {text:'赏他一碗热浆（10 文）',need:{cash:10},do:t=>{t.cash-=10;t.incense+=5;t.raise('runner',5,'你心善');return '小乞儿捧着碗给你磕了个头。香火 +5。'}},
    {text:'装作没看见',need:{},do:()=>'小乞儿走了。'}]},
- {id:'duel',title:'市神斗豆腐',text:'涌金市神来串门，非要拿自家的豆腐和周师傅比一比。',choices:[
+ {id:'duel',needs:'tofu',title:'市神斗豆腐',text:'涌金市神来串门，非要拿自家的豆腐和周师傅比一比。',choices:[
    {text:'应战',need:{},do:t=>{
      if(t.hearts('maker')>=2){t.earn(80);t.raise('maker',8,'斗豆腐赢了');t.rivals[0].week-=60;return '周师傅的豆腐又嫩又韧，赢了！进账 80 文。'}
      t.cash=Math.max(0,t.cash-30);t.raise('maker',-3,'斗豆腐输了');return '周师傅还不够信你，手一抖，输了。赔了 30 文。（周师傅 2♥ 以上才稳赢）'}},
    {text:'推说改天',need:{},do:()=>'市神哼了一声走了。'}]},
- {id:'gamble',title:'赌摊',text:'有人想在南埠桥头摆个赌摊，愿意先交一笔地钱。',choices:[
+ {id:'gamble',needs:'port',title:'赌摊',text:'有人想在南埠桥头摆个赌摊，愿意先交一笔地钱。',choices:[
    {text:'准了（得 100 文）',need:{},do:t=>{t.earn(100);for(const v of VILLAGERS)t.raise(v.id,-3,'');return '进账 100 文，可镇上的人都不太高兴。全镇好感 -3。'}},
    {text:'不准',need:{},do:t=>{t.incense+=5;return '镇上人说你这土地管得正。香火 +5。'}}]},
  {id:'harvest',title:'山脚丰收',text:'阿桂说山脚的豆子丰收了，多收一担得先垫 40 文。',choices:[
    {text:'多收（40 文）',need:{cash:40},do:t=>{t.cash-=40;t.bonus=4;t.raise('porter',6,'你收了他的豆');t.raise('master',4,'');return '新豆子香，接下来四份买卖多卖五成。'}},
    {text:'不收',need:{},do:t=>{t.raise('porter',-2,'豆子没人收');return '阿桂叹了口气。'}}]}
 ]
-// 开镇五事：第一次上任的引导，做完各有一份赏。
-export const TASKS=[
- {id:'palm',text:'去河湾，伸手让阿桂踩着掌心过河',reward:{incense:3}},
- {id:'east',text:'去东街，帮着煮一碗浆或压一份豆腐',reward:{cash:20}},
- {id:'boat',text:'去南埠，帮老鲁把货篓托上岸',reward:{item:2}},
- {id:'gift',text:'回土地庙，给一位居民赐福',reward:{incense:3}},
- {id:'build',text:'攒够镇财，兴建第一处',reward:{cash:30}}
+// 灵材：散落在镇上，点一下收进庙里。修庙、挂灯、立牌坊都要用。
+export const MATS={wood:'漂木',stone:'河石',bamboo:'竹子',blossom:'桃花',light:'灵光'}
+// [种类, x, y, z]：漂木在河里，河石在岸边，竹子在四角，桃花在镇前，灵光在庙前。
+export const SPOTS=[
+ ['wood',0,-1.2,-14],['wood',.6,-1.2,-3],['wood',-.4,-1.2,25],['wood',.8,-1.2,33],['wood',0,-1.2,51],
+ ['stone',-7.8,.15,-15],['stone',7.9,.15,-6],['stone',-8.2,.15,2],['stone',9.6,.15,28],['stone',-11,.15,49],
+ ['bamboo',-33,.15,-19],['bamboo',67,.15,-19],['bamboo',68,.15,24],['bamboo',-34,.15,15],
+ ['blossom',-30,.15,54],['blossom',60,.15,54.5],['blossom',-18,.15,55],['blossom',40,.15,55],
+ ['light',-21,.8,51]
 ]
+// 主线：重振河湾。每章由一位居民开口，完成后有赏。
+export const QUESTS=[
+ {id:'tutorial',title:'新土地上任',who:'porter',line:'土地爷，您可算来了！镇上的人有难处都会向您祈愿。',done:t=>t.tut>=TUT_DONE,reward:{incense:5}},
+ {id:'tofu',title:'豆腐铺开张',who:'cook',line:'东街就我一个摊子，冷清。周师傅想来开豆腐铺，就差木料和石头。',build:'tofu',reward:{cash:40}},
+ {id:'port',title:'开南埠水市',who:'master',line:'南边的河道通了。开个水市，船就能把鱼和茶运来。',build:'port',reward:{incense:8}},
+ {id:'shrine',title:'收拾小庙',who:'porter',line:'庙顶漏雨好些年了。攒些木头石头，修一修吧。',build:'shrine2',reward:{light:2}},
+ {id:'teahouse',title:'茶馆落成',who:'runner',line:'茶叶总是半价卖给客商，可惜了。建个茶馆吧！',build:'teahouse',reward:{item:2}},
+ {id:'winehouse',title:'酒楼落成',who:'ferryman',line:'鲜鱼得有个酒楼来做，才卖得上价。',build:'winehouse',reward:{cash:120}},
+ {id:'top3',title:'赛会争前三',who:'host',line:'赛会上要是能进前三，河湾就有面子了。',done:t=>t.best<=3,reward:{light:3}},
+ {id:'gate',title:'立镇口牌坊',who:'teaHost',line:'牌坊一立，外乡人就知道河湾到了。',build:'gate',reward:{incense:15}},
+ {id:'gold',title:'重塑金身',who:'master',line:'等土地爷有了金身，香火自然就旺了。',build:'shrine3',reward:{item:3}},
+ {id:'first',title:'八镇之首',who:'porter',line:'土地爷，咱们去争个第一！',done:t=>t.best===1,reward:{incense:30}}
+]
+export const TUT_DONE=6
 const CAP=12,PER=25
 
 export class Town{
@@ -119,7 +141,8 @@ export class Town{
    this.day=1;this.clock=0;this.dayLength=120;this.seed=20261217
    this.cash=0;this.incense=3;this.earned=0;this.week=0;this.today=0
    this.built=[];this.points={};this.work={};this.gifted={};this.items={};this.seen={}
-   this.wish=null;this.results=null;this.fairs=0;this.greeted=false;this.unread=0;this.tasks={}
+   this.wish=null;this.results=null;this.fairs=0;this.greeted=false;this.unread=0
+   this.mats={wood:0,stone:0,bamboo:0,blossom:0,light:0};this.quest=0;this.tut=0;this.best=9
    this.incense=10;this.spark=0;this.level=1;this.rain=false;this.bonus=0;this.newsAt=.35
    this.stats={answered:0,missed:0,miracles:0,hearts:0}
    this.rivals=RIVALS.map((r,i)=>({cash:0,week:0,built:[],hearts:i%3+1}))
@@ -128,28 +151,52 @@ export class Town{
    for(const v of VILLAGERS){this.points[v.id]??=0;this.work[v.id]??=0}
    this.events=[];this.touched={};this.g=null;this.seen0=null
    this.prayers=[];this.news=null;this.boost=0;this.cool=3;this.nextId=1;this.quiet=false
+   this.picks=[];this.pickCool=2;this.lastRank=0;this.rankAt=0
    this.wish??=this.newWish()
  }
  rand(){this.seed=this.seed*16807%2147483647;return (this.seed-1)/2147483646}
  pick(a){return a[Math.floor(this.rand()*a.length)]}
  say(type,text,extra={}){this.events.push({type,text,...extra})}
- get task(){return TASKS.find(t=>!this.tasks[t.id])}
- finish(id){
-   const t=TASKS.find(t=>t.id===id)
-   if(!t||this.tasks[id]||!this.greeted)return
-   this.tasks[id]=true
-   const {cash=0,incense=0,item:rank}=t.reward
-   this.cash+=cash;this.incense+=incense
+ here(id){return FOUNDERS.includes(id)||PROJECTS.some(p=>p.moves?.includes(id)&&this.has(p.id))}
+ get residents(){return VILLAGERS.filter(v=>this.here(v.id))}
+ // 卖货的铺子开了没有：豆浆摊开局就有，鱼和茶要等酒楼、茶馆。
+ open(i){return [true,this.has('tofu'),this.has('winehouse'),this.has('teahouse')][i]}
+ get playing(){return this.greeted&&!this.quiet&&this.tut>=TUT_DONE}
+ get chapter(){return QUESTS[this.quest]}
+ // 当前主线还差什么。
+ goal(){
+   const q=this.chapter
+   if(!q)return '河湾已是八镇之首。往后的日子，慢慢过。'
+   if(q.id==='tutorial')return '跟着指引，学会帮镇上的人'
+   if(q.build){
+     const p=project(q.build),need=[]
+     for(const [k,n] of Object.entries(p.mats||{}))need.push(MATS[k]+' '+Math.min(n,this.mats[k])+'/'+n)
+     need.push(Math.min(this.cash,p.cost)+'/'+p.cost+' 文')
+     if(p.incense)need.push('香火 '+Math.min(this.incense,p.incense)+'/'+p.incense)
+     if(p.friends)need.push('3♥ 居民 '+Math.min(this.friends,p.friends)+'/'+p.friends)
+     return '建成「'+p.name+'」：'+need.join(' · ')
+   }
+   return q.id==='top3'?'赛会进前三（现第 '+this.rank+'）':'赛会夺魁（现第 '+this.rank+'）'
+ }
+ advance(){
+   const q=this.chapter
+   if(!q||!(q.build?this.has(q.build):q.done(this)))return
+   const {cash=0,incense=0,item:rank,light=0}=q.reward
+   this.cash+=cash;this.incense+=incense;this.mats.light+=light
    let prize=''
    if(rank){const it=this.pick(ITEMS.filter(i=>i.rank===rank));this.gain(it.id);prize=it.name}
-   this.say('task','完成：'+t.text.replace(/^[^，]*，/,'')+'。赏'+[cash&&cash+' 文',incense&&'香火 '+incense,prize].filter(Boolean).join('、')+'。')
-   if(!this.task)this.say('story','开镇五事都办完了。往后河湾怎么过，全看你。')
+   this.quest++
+   this.say('quest','主线「'+q.title+'」完成！赏'+[cash&&cash+' 文',incense&&'香火 '+incense,light&&'灵光 '+light,prize].filter(Boolean).join('、')+'。')
+   const next=this.chapter
+   if(next)this.say('story','第 '+(this.quest+1)+' 章「'+next.title+'」　'+villager(next.who).name+'：'+next.line,{who:next.who})
+   else this.say('story','河湾成了西湖八镇之首。镇上的人说，这位新土地，是真的灵。')
  }
  // 上任：老土地留下一块糖糕，保证第一次赐福有东西可送。
  welcome(){
    if(this.greeted)return
    this.greeted=true;this.gain('cake');this.unread=0
-   this.say('story','老土地在供桌上留了一块桂花糖糕。先去河湾看看阿桂吧。')
+   const q=QUESTS[0]
+   this.say('story','第 1 章「'+q.title+'」　'+villager(q.who).name+'：'+q.line,{who:q.who})
  }
  hearts(id){return Math.min(5,Math.floor(this.points[id]/PER))}
  get totalHearts(){return VILLAGERS.reduce((s,v)=>s+this.hearts(v.id),0)}
@@ -164,12 +211,13 @@ export class Town{
  get faith(){return (.045+.009*this.totalHearts)*(this.shrine===3?2:1)}
  price(i,touched){
    const [,,base,who]=SALES[i]
-   let p=base+(i<2&&this.has('lanterns')?2:0)+(i>=2&&this.has('yard')?3:0)
+   let p=base+(i<2&&this.has('lanterns')?3:0)+(i>=2&&this.has('yard')?4:0)
    p*=1+.08*this.hearts(who)
    if(touched)p*=1.3
    if(this.has('gate'))p*=1.1
    p*=1+.06*(this.level-1)
    if(this.rain&&i<2)p*=.6
+   if(!this.open(i))p*=.5
    return Math.round(p)
  }
  touch(id){this.touched[id]=this.clock+this.day*1e4}
@@ -204,7 +252,7 @@ export class Town{
  earn(n){this.cash+=n;this.earned+=n;this.week+=n;this.today+=n}
  gain(id,n=1){this.items[id]=(this.items[id]||0)+n;if(!this.seen[id]){this.seen[id]=true;this.unread++}}
  newWish(){
-   const v=this.pick(VILLAGERS),tags=[...new Set([...v.likes,...v.loves.map(i=>item(i).tag)])]
+   const v=this.pick(this.residents),tags=[...new Set([...v.likes,...v.loves.map(i=>item(i).tag)])]
    return {who:v.id,tag:this.pick(tags)}
  }
  react(who,id){
@@ -216,6 +264,7 @@ export class Town{
  }
  // 每人每天收一份礼。合了今日心愿，好感翻倍，再添香火。
  give(who,id){
+   if(!this.here(who))return {ok:false,text:villager(who).name+'还没搬来。'}
    if(this.gifted[who])return {ok:false,text:villager(who).name+'今天已经收过礼了。'}
    if(!this.items[id])return {ok:false,text:'供桌上没有这件东西。'}
    const v=villager(who),it=item(id)
@@ -229,7 +278,7 @@ export class Town{
      (wished?'正合心愿，香火 +3。':'')
    this.raise(who,n,'')
    this.say('heart',v.name+(n>0?' 好感 +'+n:' 好感 '+n),{who})
-   this.finish('gift')
+   
    return {ok:true,text,mood,n,wished}
  }
  canBuild(id){
@@ -239,6 +288,7 @@ export class Town{
    if(p.friends&&this.friends<p.friends)return '要 '+p.friends+' 位居民 3♥（现 '+this.friends+'）'
    if(this.cash<p.cost)return '镇财不足'
    if((p.incense||0)>this.incense)return '香火不足'
+   for(const [k,n] of Object.entries(p.mats||{}))if(this.mats[k]<n)return MATS[k]+'不足'
    return ''
  }
  build(id){
@@ -246,8 +296,10 @@ export class Town{
    if(why)return why
    const p=project(id)
    this.cash-=p.cost;this.incense-=p.incense||0;this.built.push(id)
-   this.say('build','河湾 '+p.name+'落成。'+p.text)
-   this.finish('build')
+   for(const [k,n] of Object.entries(p.mats||{}))this.mats[k]-=n
+   this.say('build','河湾 '+p.name.replace(/^开|^建/,'')+'落成！'+p.text)
+   for(const id of p.moves||[]){const v=villager(id);this.say('story',v.name+'（'+v.role+'）搬来了：'+v.lines[0],{who:id})}
+   
    return ''
  }
  // 接上当前这局的磨坊。重开一局会换新的 Mill，计数从零重新对齐。
@@ -258,6 +310,8 @@ export class Town{
    // 只算玩家的出手。船夫、伙计在 tick 里自己调用的同名方法不算。
    let auto=false
    const tick=g.tick.bind(g);g.tick=dt=>{auto=true;try{return tick(dt)}finally{auto=false}}
+   // 南埠水市没开张时，船不开。
+   const sail=g.harbor.tick.bind(g.harbor);g.harbor.tick=dt=>{if(this.has('port'))sail(dt)}
    const wrap=(o,name,fn)=>{const f=o[name].bind(o);o[name]=(...a)=>{if(!auto)fn(...a);return f(...a)}}
    wrap(g.market,'help',i=>{if(g.market.waiting[i])this.touch(i?'maker':'cook')})
    wrap(g.harbor,'help',i=>{if(g.harbor.waiting[i])this.touch(i?'teaHost':'host');else this.touch('runner')})
@@ -268,31 +322,42 @@ export class Town{
  }
  observe(g,dt){
    if(this.g!==g)this.attach(g)
+   if(!this.has('tofu'))g.market.next=0
    const was=this.seen0,now=this.snapshot()
    if(g.palm&&g.phase==='cross')this.touch('porter')
    if(g.power>.3)this.touch('master')
    // 桥只能由玩家铺，走一趟算一次；没有桥能走到对岸，就是踩着掌心过去的。
    if(was.phase==='cross'&&now.phase==='end'){
      if(g.bridge)this.like('porter',2,'走过你铺的桥')
-     else if(this.recent('porter',30)){this.like('porter',8,'踩着你的掌心过了河');this.finish('palm')}
+     else if(this.recent('porter',30)){this.like('porter',8,'踩着你的掌心过了河')}
    }
    if(now.cups>was.cups&&this.recent('master',8))this.like('master',4,'一起推出一碗浆')
-   if(now.trips>was.trips&&this.recent('ferryman',25)){this.like('ferryman',5,'你托上了两篓货');this.finish('boat')}
+   if(now.trips>was.trips&&this.recent('ferryman',25)){this.like('ferryman',5,'你托上了两篓货')}
    for(let i=0;i<2;i++)if(now.wait[i]>was.wait[i]&&this.recent('runner',40))this.like('runner',3,'照你说的顺序送到了')
    for(let i=0;i<4;i++){
      const sold=now.done[i]-was.done[i]
      if(sold<=0)continue
-     const who=SALES[i][3],helped=this.recent(who,15),prayer=this.prayers.find(p=>PRAYERS[p.kind].sale===i)
+     const who=SALES[i][3],helped=this.open(i)&&this.recent(who,15),prayer=this.prayers.find(p=>PRAYERS[p.kind].sale===i)
      let p=this.price(i,helped)*sold
      if(this.bonus>0){this.bonus--;p=Math.round(p*1.5)}
      if(prayer&&!helped&&!prayer.cast){p=Math.round(p*.6);this.miss(prayer,'客人等太久，凉了')}
      else if(prayer)this.answer(prayer,prayer.cast?'miracle':'hand')
-     this.earn(p);this.say('coin','+'+p,{who,amount:p})
-     if(helped){this.like(who,5,'你帮着出了这份');if(i<2)this.finish('east')}
-     else if(this.rand()<.03)this.offer(who,0)
+     this.earn(p);this.say('coin','+'+p,{who:this.open(i)?who:'runner',amount:p})
+     if(helped)this.like(who,5,'你帮着出了这份')
+     else if(this.open(i)&&this.rand()<.03)this.offer(who,0)
    }
    this.seen0=now
    this.pray(g,dt)
+   this.forage(dt)
+   if((this.rankAt-=dt)<=0){
+     this.rankAt=1;this.advance()
+     const rows=this.table(),me=rows.find(r=>r.home)
+     if(this.lastRank&&me.rank!==this.lastRank&&this.playing){
+       const other=rows[me.rank>this.lastRank?me.rank-2:me.rank]
+       this.say('rank',me.rank>this.lastRank?other.name+'超过了河湾！跌到第 '+me.rank+' 名':'河湾超过了'+other.name+'，升到第 '+me.rank+' 名！',{up:me.rank<this.lastRank})
+     }
+     this.lastRank=me.rank
+   }
    this.spark+=dt*this.faith
    if(this.spark>=1){const n=Math.floor(this.spark);this.spark-=n;this.incense+=n}
    while(this.level<LEVELS.length&&this.earned>=LEVELS[this.level][0]){
@@ -301,8 +366,8 @@ export class Town{
    if(this.news){
      this.news.left-=dt
      if(this.news.left<=0)this.decide(1,true)
-   }else if(!this.quiet&&this.greeted&&!this.newsDone&&this.clock>=this.dayLength*this.newsAt){
-     const n=this.pick(NEWS);this.news={id:n.id,left:45};this.newsDone=true
+   }else if(this.playing&&!this.newsDone&&(this.day>1||this.newsAt===0)&&this.clock>=this.dayLength*this.newsAt){
+     const n=this.pick(NEWS.filter(n=>!n.needs||this.has(n.needs)));this.news={id:n.id,left:45};this.newsDone=true
      this.say('news','急报：'+n.title+'。点状态牌拿主意。')
    }
    this.clock+=dt
@@ -311,11 +376,12 @@ export class Town{
  // 每帧检查哪里起了难处。同时最多三件，两件之间至少隔几秒。
  pray(g,dt){
    const h=g.harbor,q=g.market
+   this.tutorial(g)
    for(const p of this.prayers){
-     p.left-=dt
+     if(!p.tut)p.left-=dt
      const k=p.kind
      if(k==='bridge'){
-       if(g.phase==='cross'&&(g.palm||g.bridge)){this.answer(p,p.cast?'miracle':'hand');if(g.palm)this.finish('palm')}
+       if(g.phase==='cross'&&(g.palm||g.bridge)){this.answer(p,p.cast?'miracle':'hand')}
        else if(g.phase!=='wait'&&g.phase!=='cross')this.miss(p,'只好绕远桥')
      }else if(k==='grind'){
        if(g.power>.3&&!p.cast)p.work=(p.work||0)+dt
@@ -329,19 +395,54 @@ export class Town{
    }
    this.prayers=this.prayers.filter(p=>!p.done)
    if(this.boost>0){this.boost-=dt;if(g.stock)g.power=Math.max(g.power,3.6)}
-   if(this.quiet||!this.greeted)return
+   if(!this.playing)return
    this.cool-=dt
-   const open=k=>this.prayers.some(p=>p.kind===k)
-   const add=(kind,left)=>{this.prayers.push({id:this.nextId++,kind,left,total:left});this.cool=5+5*this.rand()}
+   const open=k=>this.prayers.some(p=>p.kind===k)||!this.here(PRAYERS[k].who)
+   const add=(kind,left)=>{this.prayers.push({id:this.nextId++,kind,left,total:left});this.cool=12+8*this.rand()}
    // 挑夫在断口前只等 8 秒，这件事不排队。
    if(g.phase==='wait'&&!g.bridge&&!g.palm&&!open('bridge')&&g.wait<1)add('bridge',7.6)
-   if(this.cool>0||this.prayers.length>=3)return
+   if(this.cool>0||this.prayers.length>=2)return
    const roll=this.rand()
-   for(const [kind,i,list] of [['cook',0,q.waiting],['maker',1,q.waiting],['host',0,h.waiting],['teaHost',1,h.waiting]])
-     if(list[i]>0&&!open(kind)&&roll<dt*.2){add(kind,12);return}
-   if(g.stock&&g.filled<.85&&!open('grind')&&roll<dt*.03){add('grind',16);return}
-   if(h.phase==='sail'&&h.travel<.55&&!open('wind')&&roll<dt*.06)add('wind',14)
+   for(const [kind,i,list] of [['cook',0,q.waiting],['maker',1,q.waiting],['host',0,h.waiting],['teaHost',1,h.waiting]]){
+     if(!this.open(PRAYERS[kind].sale))continue
+     if(list[i]>0&&!open(kind)&&roll<dt*.1){add(kind,14);return}
+   }
+   if(g.stock&&g.filled<.85&&!open('grind')&&roll<dt*.015){add('grind',16);return}
+   if(h.phase==='sail'&&h.travel<.55&&!open('wind')&&roll<dt*.03)add('wind',16)
  }
+ // 新手指导：挑夫和石老爹的祈愿不倒计时，挑夫一直等你；第五步在河里放一段漂木。
+ tutorial(g){
+   if(!this.greeted||this.quiet||this.tut>=TUT_DONE)return
+   const has=k=>this.prayers.some(p=>p.kind===k)
+   if(this.tut<3){
+     if(g.phase==='wait'){g.wait=0;if(!has('bridge')&&!g.bridge)this.prayers.push({id:this.nextId++,kind:'bridge',left:9,total:9,tut:true})}
+   }else if(this.tut===3){
+     if(!has('grind'))this.prayers.push({id:this.nextId++,kind:'grind',left:9,total:9,tut:true})
+     this.incense=Math.max(this.incense,2)
+   }else if(this.tut===4&&!this.picks.length)this.picks.push({id:this.nextId++,spot:1,tut:true})
+ }
+ tutNext(step){if(this.tut<step)this.tut=step}
+ skipTutorial(){this.tut=TUT_DONE;this.prayers=this.prayers.filter(p=>!p.tut);this.picks=this.picks.filter(p=>!p.tut)}
+ // 拾灵：最多四处，隔十几秒冒一处。
+ forage(dt){
+   if(!this.playing)return
+   this.pickCool-=dt
+   if(this.pickCool>0||this.picks.length>=4)return
+   this.pickCool=10+8*this.rand()
+   const free=SPOTS.map((s,i)=>i).filter(i=>!this.picks.some(p=>p.spot===i)&&(SPOTS[i][0]!=='light'||this.rand()<.15))
+   if(free.length)this.picks.push({id:this.nextId++,spot:this.pick(free)})
+ }
+ collect(id){
+   const p=this.picks.find(p=>p.id===id)
+   if(!p)return ''
+   this.picks=this.picks.filter(x=>x!==p)
+   const kind=SPOTS[p.spot][0]
+   this.mats[kind]++
+   if(p.tut&&this.tut===4)this.tut=5
+   this.say('pick','拾得'+MATS[kind]+'（'+this.mats[kind]+'）',{kind,spot:p.spot})
+   return kind
+ }
+ get rank(){return this.table().find(r=>r.home).rank}
  // 施神迹：花香火，立刻见效。
  cast(id){
    const p=this.prayers.find(p=>p.id===id),g=this.g
@@ -355,6 +456,7 @@ export class Town{
    else if(p.kind==='wind'){g.harbor.travel=1;this.answer(p,'miracle')}
    else{const [o,i]=d.sale<2?[g.market,d.sale]:[g.harbor,d.sale-2];o.work[i]=1}
    this.say('miracle','神迹·'+d.miracle+'！',{who:d.who})
+   if(this.tut===3&&p.kind==='grind')this.tut=4
    return ''
  }
  answer(p,how){
@@ -363,9 +465,12 @@ export class Town{
    const d=PRAYERS[p.kind],v=villager(d.who)
    const hand=how==='hand'
    this.raise(d.who,hand?6:3,'')
-   if(hand)this.incense+=2
+   const glow=hand&&this.rand()<.4
+   if(hand){this.incense+=2;if(glow)this.mats.light++}
    this.earn(8)
-   this.say('answer',v.name+'：多谢土地爷！　好感 +'+(hand?6:3)+(hand?'　香火 +2':'')+'　谢礼 8 文',{who:d.who,amount:8})
+   if(p.kind==='bridge'&&this.tut<3)this.tut=3
+   if(p.kind==='grind'&&this.tut===3)this.tut=4
+   this.say('answer',v.name+'：多谢土地爷！　好感 +'+(hand?6:3)+(hand?'　香火 +2'+(glow?'　灵光 +1':''):'')+'　谢礼 8 文',{who:d.who,amount:8})
  }
  miss(p,why){
    if(p.done)return
@@ -395,7 +500,7 @@ export class Town{
    let incense=1+Math.floor(this.totalHearts/2)+(this.has('peach')?2:0)
    if(this.shrine===3)incense*=2
    this.incense+=incense
-   for(const v of VILLAGERS){
+   for(const v of this.residents){
      this.work[v.id]=0
      if(this.hearts(v.id))this.offer(v.id,.1+.04*this.hearts(v.id))
    }
@@ -411,18 +516,24 @@ export class Town{
    if((this.day-1)%WEEK===0)this.fair()
  }
  // 算法镇按同一张建设表花钱，用性格决定先建什么。
- rival(t,r){
+ income(t,r){
    const value=r.built.reduce((s,id)=>s+project(id).value,0)
-   const income=Math.round((180+.15*value+5*r.hearts)*(1+.15*this.fairs)*t.trade*(1+t.swing*(2*this.rand()-1)))
+   return Math.round((180+.15*value+5*r.hearts)*(1+.15*this.fairs)*t.trade*(1+t.swing*(2*this.rand()-1)))
+ }
+ // 对手当天的进账按时辰一点点涨，榜上的分数一直在动。
+ rival(t,r){
+   const income=r.next??this.income(t,r)
    r.cash+=income;r.week+=income
    if(r.hearts<40&&this.rand()<.55*t.piety)r.hearts++
    const next=t.plan.find(id=>!r.built.includes(id))
    const p=next&&project(next)
    if(p&&r.cash>=p.cost&&(!p.friends||r.hearts>=4*p.friends)&&(!p.after||r.built.includes(p.after))){r.cash-=p.cost;r.built.push(next)}
+   r.next=this.income(t,r)
  }
  table(){
-   const rows=RIVALS.map((t,i)=>{const r=this.rivals[i];return {name:t.name,god:t.god,
-     score:r.week+r.built.reduce((s,id)=>s+project(id).value,0)+10*r.hearts,built:r.built.length,hearts:r.hearts}})
+   const f=this.clock/this.dayLength
+   const rows=RIVALS.map((t,i)=>{const r=this.rivals[i];r.next??=this.income(t,r);return {name:t.name,god:t.god,
+     score:Math.round(r.week+f*r.next)+r.built.reduce((s,id)=>s+project(id).value,0)+10*r.hearts,built:r.built.length,hearts:r.hearts}})
    rows.push({name:HOME,god:'土地（你）',score:this.score(),built:this.built.length,hearts:this.totalHearts,home:true})
    return rows.sort((a,b)=>b.score-a.score).map((r,i)=>({...r,rank:i+1}))
  }
@@ -434,13 +545,14 @@ export class Town{
    const prize=this.pick(ITEMS.filter(i=>i.rank===rank))
    this.gain(prize.id)
    this.results={fair:this.fairs,rows,rank:me.rank,prize:prize.id,incense}
+   this.best=Math.min(this.best,me.rank)
    this.say('fair','第 '+this.fairs+' 届赛会：河湾列第 '+me.rank+' 名，得'+prize.name+'，香火 +'+incense+'。',{rank:me.rank,results:this.results})
    this.week=0
    for(const r of this.rivals)r.week=0
  }
  toJSON(){
    // 一天多长由版本决定，不进存档。
-   const {events,touched,g,seen0,snapshot,prayers,news,boost,cool,quiet,dayLength,...rest}=this
+   const {events,touched,g,seen0,snapshot,prayers,news,boost,cool,quiet,dayLength,picks,pickCool,rankAt,...rest}=this
    return rest
  }
  save(store){try{store.setItem(KEY,JSON.stringify(this))}catch{}}

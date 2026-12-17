@@ -248,6 +248,51 @@ footer,#mapbar{bottom:var(--bottom)}
 #hNews{display:none;font-size:13px;font-weight:bold;color:#fff;background:#c43b24;border-radius:5px;padding:3px 7px;white-space:normal;animation:pShake 1s infinite}
 #hud.hasNews #hNews{display:block}
 .toast.answer{background:#2f6b4fee}.toast.miss{background:#6d5a4aee}.toast.level{background:#c9861aee;font-size:16px}.toast.news{background:#c43b24ee}.toast.miracle{background:#6b3fa0ee}.toast.decided{background:#fffdf2f5;color:#1b473d;border:1px solid #d9c9a0;font-weight:normal}
+
+#hMats{font:12px system-ui;color:#6b5a3a;white-space:nowrap}
+#hTask{display:flex;flex-direction:column;gap:1px}#hQuest{color:#ae3926;font-size:12px}#hGoal{font-size:13px}
+#board{position:fixed;right:var(--right);top:calc(var(--top) + 84px);z-index:3;display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;min-height:0;width:200px;padding:7px 9px 8px;border-radius:9px;background:#fffdf2f0;color:#173f35;text-align:left}
+#board:active{transform:none}
+.onLake #board,.cine #board,.cine #hud,.cine footer,.cine nav,.cine header,.cine #views,.cine #story,.cine #backLake,.cine #toasts,.cine #market{visibility:hidden}
+.bHead{display:flex;justify-content:space-between;align-items:baseline;font-size:13px}.bHead small{font:12px system-ui;color:#8a6a4a}
+#bRows{list-style:none;margin:0;padding:0;font:13px system-ui}
+#bRows li{display:grid;grid-template-columns:18px 1fr auto;gap:6px;padding:2px 4px;border-radius:4px;transition:background .6s}
+#bRows span{font-weight:900;color:#ae3926;text-align:center}#bRows em{font-style:normal;font-weight:bold;font-variant-numeric:tabular-nums}
+#bRows .home{background:#ffe7c4;outline:1px solid #e0a53e;font-weight:bold}
+#bRows .up{animation:bUp 1.2s}#bRows .down{animation:bDown 1.2s}
+@keyframes bUp{from{background:#bde5c4}}@keyframes bDown{from{background:#f4b9a8}}
+#board.danger{box-shadow:0 0 0 2px #c43b24,0 6px 18px #c43b2440}#board.danger .bHead b:after{content:" 危";color:#fff;background:#c43b24;border-radius:3px;padding:0 3px;margin-left:4px;font-size:11px}
+.toast.quest{background:#ae3926ee;font-size:15px}.toast.pick{background:#4d6b2fee}.toast.rank{background:#6d5a4aee}
+#picks{position:fixed;inset:0;pointer-events:none;z-index:4}
+.pick{position:absolute;left:0;top:0;pointer-events:auto;min-width:0;min-height:0;padding:3px 9px;border-radius:12px;font-size:13px;font-weight:bold;background:#fff8d8;border:2px solid #f0c64a;color:#5a3d1e;box-shadow:0 0 12px #ffe27a;animation:pickGlow 1.6s infinite}
+.pick[hidden]{display:none}.pick.klight{background:#fff3b0}
+@keyframes pickGlow{50%{box-shadow:0 0 20px #ffd23a}}
+#cine{position:fixed;inset:0;z-index:20;pointer-events:none}
+#cine[hidden]{display:none}
+#cine .bar{position:absolute;left:0;right:0;height:11vh;background:#0b1512}#cine .top{top:0}#cine .bottom{bottom:0}
+#cineText{position:absolute;left:50%;bottom:14vh;transform:translateX(-50%);width:min(640px,88vw);margin:0;text-align:center;color:#fffaf0;font-size:clamp(17px,2.6vw,24px);line-height:1.6;text-shadow:0 2px 8px #000c;opacity:0;transition:opacity .6s}
+#cineText.show{opacity:1}
+#cineTitle{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) scale(.94);display:flex;flex-direction:column;align-items:center;color:#fff6dc;text-shadow:0 3px 14px #000b;opacity:0;transition:opacity 1s,transform 1.6s}
+#cineTitle.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#cineTitle small{font-size:18px;letter-spacing:6px}#cineTitle b{font-size:clamp(40px,8vw,72px);letter-spacing:10px;color:#ffd98a}#cineTitle span{font-size:16px;letter-spacing:4px;margin-top:6px}
+#cineSkip{position:absolute;right:var(--right);bottom:3vh;pointer-events:auto;background:#fffdf2cc;border-radius:16px;padding:6px 16px;min-height:0;font-size:14px}
+#coach{position:fixed;inset:0;pointer-events:none;z-index:8}
+#coach[hidden]{display:none}
+#finger{position:fixed;width:34px;height:34px;margin:4px 0 0 -10px;pointer-events:none;animation:tap 1s infinite}
+#finger:before{content:"👆";font-size:32px;filter:drop-shadow(0 2px 4px #0006)}
+#finger[hidden]{display:none}
+@keyframes tap{50%{transform:translateY(8px)}}
+#coachCard{position:fixed;left:50%;bottom:calc(var(--bottom,16px) + 118px);transform:translateX(-50%);width:min(420px,90vw);background:#173f35f2;color:#fff7dc;border-radius:10px;padding:10px 14px;pointer-events:auto;box-shadow:0 8px 30px #0b2a2c66}
+#coach.high #coachCard{bottom:auto;top:calc(var(--top) + 60px)}
+#coachCard .iStep{color:#ffcf7a}#coachText{margin:4px 0 6px;line-height:1.55;font-size:15px}
+.cBtns{display:flex;justify-content:flex-end;gap:8px}.cBtns button{min-height:0;padding:5px 12px;border-radius:6px;font-size:13px}#coachSkip{background:transparent;color:#d8cfae;box-shadow:none}#coachOk{background:#ffd98a;color:#173f35;font-weight:bold}
+#templeDlg .mats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}#templeDlg .mats span{background:#f6efd8;border-radius:5px;padding:3px 8px;font-size:13px}#templeDlg .mats b{margin-left:4px}
+#templeDlg .works small i{font-style:normal;margin-right:6px;color:#9a4a3a}#templeDlg .works small i.ok{color:#2f7a4a}
+#templeDlg .works li.goal{outline:2px solid #e0a53e;background:#fff4dc}
+#templeDlg .folk li.away{opacity:.55}
+@media(max-width:920px) and (min-height:551px){#board{top:auto;bottom:calc(var(--bottom,16px) + 150px);width:168px;padding:5px 7px}#bRows li:not(.near):not(.home){display:none}}
+@media(max-height:550px){#board{top:calc(var(--top) + 52px);width:170px;padding:4px 7px}#bRows li:not(.near):not(.home){display:none}#hMats{display:none}}
+@media(max-height:550px) and (max-width:779px){#board{top:calc(var(--top) + 92px)}}
 </style>
 <body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><button id="backLake" title="回到西湖"></button>
 <div id="lakeUI"><div id="locale"></div><div id="pins" hidden></div><div id="zoom"></div><div id="mapbar"></div>

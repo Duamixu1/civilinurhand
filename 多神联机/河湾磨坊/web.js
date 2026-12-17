@@ -11,7 +11,8 @@ import {Soup,Package,HandHelping} from 'lucide'
 import {Users,Gift,Landmark,Trophy} from 'lucide'
 import {Town,KEY,villager,TAGS} from './god.js'
 import {townDecor,shrineUI,SHRINE} from './shrine-view.js'
-import {hud,intro} from './hud.js'
+import {hud} from './hud.js'
+import {cinematic,coach,board,pickups} from './story-view.js'
 import {prayerView} from './prayer-view.js'
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
 const render=new T.WebGLRenderer({canvas,antialias:true})
@@ -132,8 +133,29 @@ function southAct(i){
 points.forEach((id,i)=>$(id).onclick=()=>southAct(i))
 const pages=[['godFolk',Users,'居民','folk'],['godGifts',Gift,'供品','gifts'],['godWorks',Landmark,'建设','works'],['godFair',Trophy,'赛会','fair']]
 document.querySelector('footer').insertAdjacentHTML('beforeend',pages.map(([id,,label])=>`<button id="${id}" title="${label}" hidden></button>`).join(''))
-const temple=shrineUI(town,{onChange:saveTown,onIntro:()=>guide.show()})
-const prayers=prayerView(town,{m,cam,go:i=>{stop();visit(i)},visible:()=>!overview&&!busy,burst:(p,c)=>decor.burst(p,c)})
+const temple=shrineUI(town,{onChange:saveTown,onIntro:()=>opening()})
+const prayers=prayerView(town,{m,cam,go:i=>{stop();visit(i)},visible:()=>!overview&&!busy&&!cine.on,burst:(p,c)=>decor.burst(p,c)})
+const cine=cinematic(cam,{burst:(p,c=0xffd36b)=>decor.burst(p,c),onDone:()=>{
+ const first=!town.greeted
+ if(first)town.welcome()
+ saveTown();ctrl.enabled=!overview;home()
+ if(first)setTimeout(()=>visit(0),300)
+}})
+const picks=pickups(town,{cam,visible:()=>!overview&&!busy&&!cine.on&&!g.inside,burst:(p,c)=>decor.burst(p,c)})
+const ranks=board(town,{open:p=>{stop();temple.open(p)}})
+const shown=el=>el&&!el.hidden&&el.offsetParent!==null&&el.getBoundingClientRect()
+const tutor=coach(town,{onDone:saveTown,find:at=>{
+ if(cine.on||busy)return null
+ if(at==='prayer')return shown([...document.querySelectorAll('.prayer')].find(e=>!e.hidden))
+ if(at==='pick')return picks.first()
+ return shown(document.querySelector(at))
+}})
+// 开场动画：在河湾上空拍一圈。重看也走这里。
+function opening(){
+ stop();overview=false;g.inside=false;zone=0;spot=-1
+ lake.show(false);updateUI();ctrl.enabled=false
+ cine.play(performance.now())
+}
 const status=hud(town,{open:p=>{stop();temple.open(p)},news:()=>{stop();prayers.showNews()}})
 for(const [id,ic,label,page] of pages){icon(id,ic,label);$(id).onclick=()=>{stop();temple.open(page)}}
 for(const [i,id] of tabs.entries())$(id).onclick=()=>{zone=i;spot=-1;stop();updateUI();home()}
@@ -182,8 +204,9 @@ function updateUI(){
  for(const [id] of pages)$(id).hidden=!shrine
  document.body.classList.toggle('south',south)
  for(const id of ['market','tea','tofu'])$(id).hidden=!east
- $('market').hidden=!east&&!south
- for(const id of points)$(id).hidden=!south
+ if(!town.has('tofu'))$('tofu').hidden=true
+ $('market').hidden=!east&&!(south&&town.has('port'))
+ for(const id of points)$(id).hidden=!south||!town.has('port')
  if(!east)$('help').hidden=true
  document.querySelector('h1').textContent=overview?'西湖春晓':shrine?'河湾土地庙':(east||south)&&spot>=0?destinations[(east?2:4)+spot][0]:east?'东街早市':south?'南埠水市':'河湾磨坊'
  icon('palm',g.inside?RefreshCw:Hand,g.inside?'推磨':'借手')
@@ -238,11 +261,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
 window.addEventListener('resize',stop)
 const pointer=new T.Raycaster()
 function stallAtPointer(){
- const hit=pointer.intersectObjects([m.street,m.cook,m.maker,m.press],false)[0]
+ const hit=pointer.intersectObjects([m.street,m.tofuShop,m.cook,m.maker,m.press].filter(o=>o?.visible),false)[0]
  if(!hit)return -1
  const {x,z}=hit.point
  if(x>=36&&x<48.6&&z>=-10.4&&z<=0)return 0
- if(x>=48.6&&x<=64.7&&z>=.9&&z<=12)return 1
+ if(x>=48.6&&x<=64.7&&z>=.9&&z<=12)return town.has('tofu')?1:-1
  return -1
 }
 function portAtPointer(){
@@ -263,6 +286,7 @@ canvas.addEventListener('pointerdown',e=>{
  const p=point(e)
  const tap={x:e.clientX,y:e.clientY,id:e.pointerId,time:e.timeStamp}
  if(!g.inside&&zone!==4&&pointer.intersectObject(decor.shrine,true).length){stallTap={...tap,shrine:true};return}
+ if(!g.inside&&pointer.intersectObjects(Object.values(decor.plots).filter(o=>o.visible),true).length){stallTap={...tap,plot:true};return}
  const port=!g.inside&&e.isPrimary&&(zone===3||zone===0)?portAtPointer():-1
  if(port>=0){
    stallTap={...tap,port}
@@ -310,6 +334,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEve
  stop()
  if(ev==='pointerup'&&tap&&e.timeStamp-tap.time<600&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8){
    if(tap.shrine){zone=4;spot=-1;updateUI();home();return}
+   if(tap.plot){temple.open('works');return}
    if(tap.door){enter();return}
    if(tap.bridge){if(g.bridge)bridge();return}
    if(tap.route){route(1-g.market.next);return}
@@ -324,13 +349,14 @@ function draw(now){
  const old=g.bridge,spin=g.angle
  if(hold)g.push(dt*2.4)
  if(!$('restart').open){g.tick(dt);town.observe(g,dt)}
- temple.tick(now,e=>prayers.take(e));status.tick(now)
+ temple.tick(now,e=>prayers.take(e)||e.type==='build'&&(updateUI(),false));status.tick(now);ranks.tick(now);tutor.tick()
  if(!overview&&old!==g.bridge)updateUI()
  if(overview){lake.draw(g.time);prayers.tick(now);requestAnimationFrame(draw);return}
  const q=g.market
  decor.update(town,g.time)
  animateMarket(q,g.time)
  southView(m,g.harbor,g.time,g.inside||zone===1||zone===2)
+ decor.gate(town)
  const south=zone===3&&!g.inside,h=g.harbor
  let wharfText=''
  if(south){
@@ -341,7 +367,7 @@ function draw(now){
      $(id).setAttribute('aria-pressed',String(i===spot))
    }
    $('market').textContent='鱼宴 '+h.done[0]+' 席　茶 '+h.done[1]+' 盏　下一担 · '+(h.next?'茶叶':'鲜鱼')
-   wharfText=spot===2&&h.serve[0]?'鱼上桌了，趁热吃！':spot===3&&h.serve[1]?'泡沫满盏，好茶。':
+   wharfText=!town.has('port')?'南埠还是一片荒滩。去土地庙「建设」里开南埠水市，船才会来。':spot===2&&h.serve[0]?'鱼上桌了，趁热吃！':spot===3&&h.serve[1]?'泡沫满盏，好茶。':
      spot===2&&h.waiting[0]?'灶火正旺 · '+Math.floor(100*h.work[0])+'%':spot===3&&h.waiting[1]?'茶筅拂动 · '+Math.floor(100*h.work[1])+'%':
      h.phase==='dock'?(h.free?(h.lift?'慢些，篓子沉！':'船靠岸了，搭把手？'):'摊上还有货，等伙计来取。'):h.phase==='lift'?'两筐货，上岸喽！':
      h.going?(h.target?'过桥，给茶馆送新茶。':'往东，给酒楼送鲜鱼。'):h.phase==='return'?'空船回上游了。':h.phase==='load'?'上游装货，稍等片刻。':'鲜鱼新茶，顺水而来。'
@@ -398,12 +424,13 @@ function draw(now){
  const templeText=town.wish?'今日心愿：'+villager(town.wish.who).name+'想要一件'+TAGS[town.wish.tag]+'。':'香火袅袅，镇上太平。'
  const story=south?wharfText:zone===4&&!g.inside?templeText:text
  if($('story').textContent!==story)$('story').textContent=story
- if(!g.inside)ctrl.update()
+ if(cine.tick(now));else if(!g.inside)ctrl.update()
  const p=(g.inside?v(19,2.45,.52):v(19,6.4,2.2)).project(cam)
  const x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2
  $('action').hidden=east||south||zone===4||x<30||x>innerWidth-30||y<87||y>innerHeight-127||p.z>1
  $('action').style.left=x+'px';$('action').style.top=y+'px'
- render.render(scene,cam);prayers.tick(now);requestAnimationFrame(draw)
+ $('action').hidden||=cine.on
+ render.render(scene,cam);prayers.tick(now);picks.tick();requestAnimationFrame(draw)
 }
 ctrl.enabled=false;lake.show(true);updateUI();requestAnimationFrame(draw)
-const guide=intro(town,{onStart:()=>{saveTown();visit(8)}})
+if(!town.greeted)opening()

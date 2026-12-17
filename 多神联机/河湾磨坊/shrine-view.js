@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {ITEMS,VILLAGERS,PROJECTS,TAGS,RANKS,item,villager,project,HOME} from './god.js'
+import {ITEMS,VILLAGERS,PROJECTS,TAGS,RANKS,MATS,SPOTS,item,villager,project,HOME} from './god.js'
 
 // 土地庙和建设项目的模型，跟场景里其他物件一样是低多边形、平涂。
 export const SHRINE=[-25,0,49]
@@ -29,8 +29,67 @@ function lantern(p,x,y,z){
  cyl(l,dark,0,.3,0,.02,.02,.6,4)
  return l
 }
+// 待建的空地：四根木桩围一圈绳，立一块写着名字的木牌。
+function signTexture(text){
+ const c=document.createElement('canvas');c.width=256;c.height=128
+ const x=c.getContext('2d')
+ x.fillStyle='#e9cf98';x.fillRect(0,0,256,128);x.strokeStyle='#502f29';x.lineWidth=10;x.strokeRect(5,5,246,118)
+ x.fillStyle='#502f29';x.font='bold 30px sans-serif';x.textAlign='center';x.fillText('待建',128,48)
+ x.font='bold 40px sans-serif';x.fillText(text,128,100)
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
+}
+function plot(parent,x,z,w,d,name){
+ const g=new T.Group();g.position.set(x,0,z);parent.add(g)
+ const corners=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]]
+ for(const [a,b] of corners)cyl(g,wood,a,.9,b,.14,.18,1.8,6)
+ corners.forEach(([a,b],i)=>{const [c,e]=corners[(i+1)%4];const r=box(g,0xdcc79b,(a+c)/2,1.5,(b+e)/2,Math.hypot(c-a,e-b),.06,.06);r.rotation.y=-Math.atan2(e-b,c-a)})
+ box(g,0xc9a46a,0,.12,0,w-.4,.08,d-.4)
+ for(let i=0;i<5;i++)box(g,0xb8783f,-w/4+i*.5,.3+(i%2)*.36,d/4,2.4,.35,.4,.2*i)
+ cyl(g,dark,w/2-1,1.5,-d/2+1,.1,.1,3,5)
+ const sign=new T.Mesh(new T.PlaneGeometry(4,2),new T.MeshBasicMaterial({map:signTexture(name),side:T.DoubleSide}))
+ sign.position.set(w/2-1,3.9,-d/2+1.08);g.add(sign)
+ return g
+}
+// 把东街模型里的豆腐铺切出来，好让它没开张时先不出现。地面和小路留着。
+function splitWorkshop(m){
+ const geo=m.street.geometry,pos=geo.attributes.position,col=geo.attributes.color,nor=geo.attributes.normal
+ const P=[[],[]],N=[[],[]],C=[[],[]]
+ for(let i=0;i<pos.count;i+=3){
+   let cx=0,cz=0,top=-9
+   for(let j=0;j<3;j++){cx+=pos.getX(i+j)/3;cz+=pos.getZ(i+j)/3;top=Math.max(top,pos.getY(i+j))}
+   const k=cx>48.4&&cx<65&&cz>.3&&cz<12.6&&top>.2?1:0
+   for(let j=0;j<3;j++){
+     P[k].push(pos.getX(i+j),pos.getY(i+j),pos.getZ(i+j))
+     N[k].push(nor.getX(i+j),nor.getY(i+j),nor.getZ(i+j))
+     C[k].push(col.getX(i+j),col.getY(i+j),col.getZ(i+j))
+   }
+ }
+ const make=k=>{const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(P[k],3));g.setAttribute('normal',new T.Float32BufferAttribute(N[k],3));g.setAttribute('color',new T.Float32BufferAttribute(C[k],3));return g}
+ m.street.geometry=make(0)
+ const shop=new T.Mesh(make(1),m.street.material);shop.castShadow=m.street.castShadow;shop.receiveShadow=m.street.receiveShadow
+ shop.position.copy(m.street.position);shop.rotation.copy(m.street.rotation);shop.scale.copy(m.street.scale)
+ m.tofuShop=shop
+ return shop
+}
 export function townDecor(scene,m){
  const root=new T.Group();scene.add(root)
+ if(m.street&&!m.tofuShop)root.add(splitWorkshop(m))
+ // 待建的铺子。建好前空地上只有木桩和木牌。
+ const plots={tofu:plot(root,55,6.4,11,9,'豆腐铺'),port:plot(root,16,36,12,6,'南埠水市'),
+   teahouse:plot(root,-19,36,12,8,'茶馆'),winehouse:plot(root,41,36,12,8,'酒楼')}
+ // 灵材：发光的小物件，点一下收进庙里。
+ const matColor={wood:0xa8703e,stone:0xb8c4bc,bamboo:0x7fb04a,blossom:0xf6a7c0,light:0xffe27a}
+ const geoms={wood:new T.CylinderGeometry(.35,.4,2.4,6).rotateZ(Math.PI/2),stone:new T.DodecahedronGeometry(.75,0),
+   bamboo:new T.CylinderGeometry(.2,.2,3,6),blossom:new T.OctahedronGeometry(.6,0),light:new T.IcosahedronGeometry(.6,0)}
+ const shards=new Map()
+ function shard(p){
+   const [kind,x,y,z]=SPOTS[p.spot]
+   const g=new T.Group();g.position.set(x,y+.5,z)
+   const body=new T.Mesh(geoms[kind],new T.MeshStandardMaterial({color:matColor[kind],emissive:matColor[kind],emissiveIntensity:.35,flatShading:true}))
+   const halo=new T.Mesh(new T.SphereGeometry(1.5,12,8),new T.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:.22,depthWrite:false}))
+   g.add(body,halo);root.add(g);return {g,body,halo}
+ }
  // 土地庙：三级。一级是小石龛，二级添红柱匾额，三级重塑金身。
  const shrine=new T.Group();shrine.position.set(...SHRINE);shrine.rotation.y=.35;root.add(shrine)
  box(shrine,stone,0,.3,0,5.4,.6,4.6)
@@ -97,6 +156,7 @@ export function townDecor(scene,m){
      d-=seg
    }
  }
+ const hidden=(o,on)=>{if(o&&!on)o.visible=false}
  // 神迹和应愿时的一团光点。
  const sparks=Array.from({length:48},()=>{const s=new T.Mesh(new T.OctahedronGeometry(.28,0),new T.MeshBasicMaterial({color:0xffd36b,transparent:true}));s.visible=false;root.add(s);return {s,life:0,v:new T.Vector3()}})
  let last=0
@@ -111,6 +171,17 @@ export function townDecor(scene,m){
        if(++n>=14)break
      }
    },
+   shards,plots,
+   // 铺子没建好时，把店面和店主藏起来。southView 每帧会重设可见性，所以放在它之后调用。
+   gate(town){
+     const has=id=>town.has(id)
+     for(const [id,g] of Object.entries(plots))g.visible=!has(id)
+     if(m.tofuShop)m.tofuShop.visible=has('tofu')
+     for(const k of ['maker','press','curds','buyer','parcel'])hidden(m[k],has('tofu'))
+     for(const k of ['skiff','wake','ferryman','oar','consignment','hawker','runner','fishLoad','leafLoad','bazaar','vendor','patron','walker'])hidden(m[k],has('port'))
+     for(const k of ['winehouse','host','flame','supper','diner','fishPlate'])hidden(m[k],has('winehouse'))
+     for(const k of ['teahouse','teaHost','whisk','foam','scholar','teaCup'])hidden(m[k],has('teahouse'))
+   },
    update(town,t){
      const dt=Math.min(.1,Math.max(0,t-last));last=t
      const crowd=Math.min(walkers.length,2+3*(town.level-1)+Math.floor(town.totalHearts/8))
@@ -120,6 +191,12 @@ export function townDecor(scene,m){
        p.life-=dt*.8;p.v.y-=dt*4;p.s.position.addScaledVector(p.v,dt);p.s.rotation.y+=dt*6
        p.s.material.opacity=Math.max(0,p.life);p.s.scale.setScalar(.6+p.life)
        if(p.life<=0)p.s.visible=false
+     }
+     for(const [id,s] of shards)if(!town.picks.some(p=>p.id===id)){root.remove(s.g);shards.delete(id)}
+     for(const p of town.picks){
+       const s=shards.get(p.id)||shards.set(p.id,shard(p)).get(p.id)
+       s.body.rotation.y=t*1.5+p.id;s.g.position.y=SPOTS[p.spot][2]+.6+.25*Math.sin(t*2.4+p.id)
+       s.halo.scale.setScalar(1+.15*Math.sin(t*4+p.id))
      }
      const level=town.shrine
      for(const p of pillars)p.visible=level>=2
@@ -151,7 +228,7 @@ const hearts=n=>'♥'.repeat(n)+'♡'.repeat(5-n)
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
 export function shrineUI(town,{onChange,onIntro}={}){
  document.body.insertAdjacentHTML('beforeend',`<dialog id="templeDlg" aria-labelledby="templeTitle">
- <div class="tTop"><div><h2 id="templeTitle">${HOME}土地庙</h2><p id="ledger"></p><button id="templeIntro">重看介绍</button></div><button id="templeClose" title="关闭" aria-label="关闭">✕</button></div>
+ <div class="tTop"><div><h2 id="templeTitle">${HOME}土地庙</h2><p id="ledger"></p><button id="templeIntro">重看开场</button></div><button id="templeClose" title="关闭" aria-label="关闭">✕</button></div>
  <div class="tTabs" role="tablist">${PAGES.map(([id,t])=>`<button role="tab" id="tab_${id}" data-page="${id}">${t}</button>`).join('')}</div>
  <div id="templeBody" role="tabpanel"></div></dialog><div id="toasts" aria-live="polite"></div>`)
  const dlg=document.getElementById('templeDlg'),body=document.getElementById('templeBody')
@@ -166,6 +243,8 @@ export function shrineUI(town,{onChange,onIntro}={}){
    const inv=Object.entries(town.items)
    return (w?`<p class="wish">今日心愿：<b>${w.name}</b>想要<b>${TAGS[town.wish.tag]}</b>。送对了，好感翻倍，再添香火。</p>`:'<p class="wish">今天的心愿已经了了。</p>')+
    '<ul class="folk">'+VILLAGERS.map(v=>{
+     if(!town.here(v.id)){const p=PROJECTS.find(p=>p.moves?.includes(v.id))
+       return `<li class="away"><div class="who"><b>${v.name}</b><span>${v.role}</span></div><p class="line">还没搬来。${p?'建成「'+p.name.replace(/^开|^建/,'')+'」后搬来。':''}</p></li>`}
      const h=town.hearts(v.id),pts=town.points[v.id],next=h>=5?1:(pts%25)/25
      const pick=picking===v.id?`<div class="pick">${inv.length?inv.map(([id,n])=>{const it=item(id)
        return `<button data-give="${id}" class="r${it.rank}">${it.name}<small>×${n}</small>${town.wish?.who===v.id&&town.wish.tag===it.tag?'<i>心愿</i>':''}</button>`}).join(''):'<span>供桌上还没有东西。帮镇上的人做点事，他们会来上供。</span>'}</div>`:''
@@ -184,14 +263,17 @@ export function shrineUI(town,{onChange,onIntro}={}){
    <h3>图鉴 ${seen}/${ITEMS.length}</h3><ul class="book">${ITEMS.map(i=>town.seen[i.id]?`<li class="r${i.rank}">${i.name}</li>`:'<li class="unknown">？</li>').join('')}</ul>`
  }
  function works(){
-   return '<p class="wish">镇财和香火都花在镇上看得见的地方。建成后去全镇看看。</p><ul class="works">'+PROJECTS.map(p=>{
+   const goal=town.chapter?.build
+   return `<p class="wish">镇财、香火和灵材都花在镇上看得见的地方。灵材在镇上发光，点一下就能拾。</p>
+   <p class="mats">${Object.entries(MATS).map(([k,n])=>`<span class="k${k}">${n}<b>${town.mats[k]}</b></span>`).join('')}</p><ul class="works">`+PROJECTS.map(p=>{
      const why=town.canBuild(p.id),done=town.has(p.id)
-     return `<li class="${done?'done':''}"><div><b>${p.name}</b><p>${p.text}</p><small>${p.cost} 文${p.incense?' · 香火 '+p.incense:''}${p.friends?' · '+p.friends+' 位居民 3♥':''}${p.after?' · 先'+project(p.after).name:''}</small></div>
+     const mats=Object.entries(p.mats||{}).map(([k,n])=>`<i class="${town.mats[k]>=n?'ok':''}">${MATS[k]} ${n}</i>`).join('')
+     return `<li class="${done?'done':''}${goal===p.id?' goal':''}${p.shop?' shop':''}"><div><b>${goal===p.id?'【主线】':''}${p.name}</b><p>${p.text}</p><small><i class="${town.cash>=p.cost?'ok':''}">${p.cost} 文</i>${p.incense?`<i class="${town.incense>=p.incense?'ok':''}">香火 ${p.incense}</i>`:''}${mats}${p.friends?'<i>'+p.friends+' 位居民 3♥</i>':''}${p.after?'<i>先'+project(p.after).name+'</i>':''}</small></div>
       <button data-build="${p.id}" ${why?'disabled':''} title="${esc(why||'兴建')}">${done?'已建成':why||'兴建'}</button></li>`}).join('')+'</ul>'
  }
  function fair(){
    const rows=town.table(),r=town.results
-   return `<p class="wish">每七日一届赛会，西湖八镇比本周进账、建设和人望（每颗心算 10 分）。其余七镇由各自的神按同一张建设表经营。</p>
+   return `<p class="wish">每五日一届赛会，西湖八镇比本周进账、建设和人望（每颗心算 10 分）。其余七镇由各自的神按同一张建设表经营。</p>
    <p class="score">本周河湾：进账 ${town.week} + 建设 ${town.buildValue} + 人望 ${10*town.totalHearts} = <b>${town.score()}</b>　· 还有 ${town.daysToFair} 日开赛</p>
    <ol class="rank">${rows.map(x=>`<li class="${x.home?'home':''}"><span>${x.rank}</span><b>${x.name}</b><small>${x.god}</small><em>${x.score}</em></li>`).join('')}</ol>
    ${r?`<h3>上一届（第 ${r.fair} 届）</h3><p>河湾列第 ${r.rank} 名，得${item(r.prize).name}，香火 +${r.incense}。</p>`:''}`
