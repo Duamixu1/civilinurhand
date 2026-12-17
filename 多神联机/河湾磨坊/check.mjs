@@ -2,6 +2,7 @@ import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 import {strict as check} from 'node:assert'
 import {Mill} from './play.js'
+import {Town,VILLAGERS,ITEMS} from './god.js'
 import fs from 'node:fs'
 fs.mkdirSync('proof',{recursive:true})
 const regions=JSON.parse(fs.readFileSync('app/src/main/assets/west-lake.json'))
@@ -55,6 +56,57 @@ for(let n=0;n<12000;n++){
  for(let i=0;i<2;i++)check.equal(port.trips,port.stock[i]+Number(port.going&&port.target===i)+port.waiting[i]+port.done[i])
 }
 check(port.done.every(n=>n>10))
+// 镇神：船夫、伙计自己调用的同名方法不算玩家出手。闲置时没有好感，只有进账。
+{
+ const g=new Mill(),t=new Town()
+ for(let n=0;n<30*400;n++){g.tick(1/30);t.observe(g,1/30)}
+ check.equal(t.totalHearts,0)
+ check(VILLAGERS.every(v=>t.points[v.id]===0))
+ check(t.cash>0&&t.cash===t.earned)
+ check.equal(t.day,3)
+}
+{
+ const g=new Mill(),t=new Town()
+ g.lay()
+ for(let n=0;n<30*360;n++){
+   if(n%30===0){g.market.help(0);g.market.help(1);g.harbor.help(0);g.harbor.help(1);g.harbor.boat()}
+   g.push(.1);g.tick(1/30);t.observe(g,1/30)
+   for(const v of VILLAGERS)check(t.work[v.id]<=12)
+ }
+ for(const id of ['porter','master','cook','maker','ferryman','host','teaHost'])check(t.points[id]>0,id)
+}
+{
+ const t=new Town()
+ t.gain('cake');t.gain('cake');t.gain('jian')
+ t.wish={who:'porter',tag:'food'}
+ const before=t.incense,r=t.give('porter','cake')
+ check(r.ok&&r.wished&&r.mood==='love')
+ check.equal(t.points.porter,2*(15+5))
+ check.equal(t.incense,before+3)
+ check.equal(t.give('porter','cake').ok,false)
+ check.equal(t.items.cake,1)
+ check(t.give('runner','jian').n<0)
+ check.equal(t.items.jian,undefined)
+ check.equal(t.canBuild('gate'),'要先修缮土地庙')
+ t.cash=1000;t.incense=100
+ check.equal(t.build('shrine2'),'')
+ check(t.canBuild('gate').includes('3♥'))
+ for(const v of VILLAGERS.slice(0,3))t.points[v.id]=75
+ check.equal(t.build('gate'),'')
+ check.equal(t.price(2,false),Math.round(9*1.1))
+ check.equal(new Town(JSON.parse(JSON.stringify(t))).built.join(),t.built.join())
+}
+{
+ const t=new Town(),g=new Mill()
+ t.dayLength=10
+ for(let n=0;n<30*71;n++){g.tick(1/30);t.observe(g,1/30)}
+ check.equal(t.day,8)
+ check.equal(t.fairs,1)
+ check.equal(t.results.rows.length,8)
+ check.deepEqual(t.results.rows.map(r=>r.rank),[1,2,3,4,5,6,7,8])
+ check(t.rivals.every(r=>r.week===0)&&t.week===0)
+ check(ITEMS.some(i=>t.items[i.id]))
+}
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
  for(const [w,h] of [[1280,800],[390,844]]){
@@ -225,6 +277,23 @@ try{
   await has('market','鱼宴 1 席')
   await has('market','茶 1 盏')
   await snap('两岸开席')
+  await page.click('#shrine')
+  await page.waitForFunction(()=>document.querySelector('h1').textContent==='河湾土地庙')
+  await page.waitForFunction(()=>document.getElementById('market').textContent.includes('香火'))
+  await snap('土地庙')
+  await page.click('#godFolk')
+  await page.waitForSelector('#templeDlg[open]')
+  check.equal(await page.locator('.folk > li').count(),8)
+  const helped=await page.$$eval('.folk > li',rows=>rows.filter(r=>r.querySelector('.hearts').textContent.includes('♥')||r.querySelector('.bar i').style.width!=='0%').length)
+  check(helped>0,'helping at the shops should earn affection')
+  await page.click('#tab_works')
+  check.equal(await page.locator('.works li').count(),6)
+  await page.click('#tab_fair')
+  check.equal(await page.locator('.rank li').count(),8)
+  await snap('赛会')
+  await page.click('#templeClose')
+  await page.click('#town')
+  check.equal(await page.innerText('h1'),'河湾磨坊')
   check.deepEqual(errors,[])
   await page.close()
  }
@@ -253,6 +322,7 @@ try{
  await mobile.tap('#regions')
  await mobile.tap('#place7')
  const pin=mobile.locator('#pin7')
+ await pin.waitFor()
  const before=await pin.boundingBox()
  const dragPin=(type,dx)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[
    {x:before.x+before.width/2+dx,y:before.y+before.height/2,id:0}
@@ -273,6 +343,7 @@ try{
  await mobile.waitForSelector('body.south',{state:'attached'})
  await mobile.tap('#inn')
  check.equal(await mobile.innerText('h1'),'酒楼')
+ async function layout(name){
  for(const [width,height] of [[402,714],[714,402],[844,390],[667,375],[320,568],[932,430]]){
    await mobile.setViewportSize({width,height})
    await mobile.waitForTimeout(300)
@@ -291,10 +362,23 @@ try{
    })
    check.deepEqual(clash,[],width+' '+clash.join(','))
    if(width===844||width===402){
-     const shot=PNG.sync.read(await mobile.screenshot({path:'proof/酒楼触屏'+width+'.png'}))
+     const shot=PNG.sync.read(await mobile.screenshot({path:'proof/'+name+'触屏'+width+'.png'}))
      check(new Set(shot.data).size>100)
    }
  }
+ }
+ await layout('酒楼')
+ await mobile.setViewportSize({width:402,height:714})
+ await mobile.tap('#shrine')
+ await mobile.waitForSelector('body.temple',{state:'attached'})
+ await layout('土地庙')
+ await mobile.setViewportSize({width:402,height:714})
+ await mobile.tap('#godFolk')
+ await mobile.waitForSelector('#templeDlg[open]')
+ const sheet=await mobile.locator('#templeDlg').boundingBox()
+ check(sheet.x>=0&&sheet.x+sheet.width<=402&&sheet.y>=0&&sheet.y+sheet.height<=714)
+ await mobile.tap('.folk .give >> nth=0')
+ await mobile.tap('#templeClose')
  await mobile.tap('#backLake')
  await mobile.waitForSelector('body.onLake',{state:'attached'})
  check.equal(await mobile.innerText('h1'),'葛岭水磨')

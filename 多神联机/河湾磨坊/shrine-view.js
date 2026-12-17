@@ -1,0 +1,185 @@
+import * as T from 'three'
+import {ITEMS,VILLAGERS,PROJECTS,TAGS,RANKS,item,villager,project,HOME} from './god.js'
+
+// 土地庙和建设项目的模型，跟场景里其他物件一样是低多边形、平涂。
+export const SHRINE=[-25,0,49]
+const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.9,flatShading:true})
+const wood=0x914c2e,tile=0x2d464b,red=0xc43b24,cream=0xffebc2,gold=0xe7a54e,stone=0x9aa79c,dark=0x502f29,pink=0xf4a7b4
+function mesh(g,c,x,y,z,parent,ry=0){
+ const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);m.rotation.y=ry
+ m.castShadow=m.receiveShadow=true;parent.add(m);return m
+}
+const box=(p,c,x,y,z,w,h,d,ry)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z,p,ry)
+const cyl=(p,c,x,y,z,a,b,h,n=8)=>mesh(new T.CylinderGeometry(a,b,h,n),c,x,y,z,p)
+function roof(p,c,x,y,z,w,h,d){
+ const r=mesh(new T.ConeGeometry(Math.SQRT1_2,1,4,1),c,x,y,z,p,Math.PI/4)
+ r.scale.set(w,h,d);return r
+}
+function tree(p,x,z,s=1,blossom=pink){
+ cyl(p,dark,x,1.2*s,z,.22*s,.34*s,2.4*s,6)
+ for(const [dx,dy,dz,r] of [[0,3.1,0,1.5],[.9,2.7,.4,1.1],[-.8,2.8,-.3,1.15],[.2,3.7,-.5,1]]){
+   const b=mesh(new T.DodecahedronGeometry(r*s,0),blossom,x+dx*s,dy*s,z+dz*s,p)
+   b.rotation.set(dx,dz,dy)
+ }
+}
+function lantern(p,x,y,z){
+ const l=new T.Group();l.position.set(x,y,z);p.add(l)
+ mesh(new T.SphereGeometry(.42,10,8).scale(1,1.15,1),red,0,-.55,0,l)
+ cyl(l,gold,0,-.05,0,.16,.16,.12,6);cyl(l,gold,0,-1.07,0,.12,.12,.12,6)
+ cyl(l,dark,0,.3,0,.02,.02,.6,4)
+ return l
+}
+export function townDecor(scene){
+ const root=new T.Group();scene.add(root)
+ // 土地庙：三级。一级是小石龛，二级添红柱匾额，三级重塑金身。
+ const shrine=new T.Group();shrine.position.set(...SHRINE);shrine.rotation.y=.35;root.add(shrine)
+ box(shrine,stone,0,.3,0,5.4,.6,4.6)
+ box(shrine,stone,0,.75,2.6,2.4,.3,.9)
+ const walls=box(shrine,cream,0,2,-.3,3.6,2.8,2.8)
+ box(shrine,dark,0,1.6,1.12,1.3,2,.08)
+ roof(shrine,tile,0,4.1,-.3,5.6,1.5,4.6)
+ box(shrine,tile,0,4.85,-.3,.4,.25,.4)
+ const statue=mesh(new T.CapsuleGeometry(.32,.5,4,8),gold,0,1.6,.6,shrine)
+ const burner=cyl(shrine,0x6d5b45,0,1.25,2.5,.45,.36,.6,8)
+ const sticks=[-.15,0,.15].map(dx=>cyl(shrine,red,dx,1.8,2.5,.03,.03,.8,4))
+ const smoke=Array.from({length:6},()=>{const s=mesh(new T.SphereGeometry(.22,6,5),0xf3f1e8,0,2.2,2.5,shrine);s.material.transparent=true;s.castShadow=false;return s})
+ const pillars=[-1.85,1.85].map(x=>cyl(shrine,red,x,2,1.4,.17,.17,2.8,8))
+ const plaque=box(shrine,gold,0,3.35,1.2,1.5,.5,.1)
+ const lamps=[-2.3,2.3].map(x=>lantern(shrine,x,3.4,1.5))
+ const altar=box(shrine,wood,1.65,.95,2.6,1.4,.5,.8)
+ const gifts=Array.from({length:6},(_,i)=>mesh(new T.DodecahedronGeometry(.2,0),cream,1.2+(i%3)*.45,1.35,2.4+Math.floor(i/3)*.4,shrine))
+ const glow=new T.PointLight(0xffc36a,0,9);glow.position.set(0,2.4,1.6);shrine.add(glow)
+ tree(shrine,-3.6,-1.4,.8,0x77a244)
+ // 东街挂灯：沿车道两侧两排灯。
+ const lanterns=new T.Group();root.add(lanterns)
+ const swing=[]
+ for(const z of [3.1,8.9]){
+   for(const x of [24.5,33.5])cyl(lanterns,dark,x,3.1,z,.14,.18,6.2,6)
+   const rope=box(lanterns,dark,29,6,z,9,.06,.06)
+   for(const x of [26.2,29,31.8])swing.push(lantern(lanterns,x,6,z))
+ }
+ // 补种的桃树，沿镇前河岸。
+ const peach=new T.Group();root.add(peach)
+ for(const [x,z,s] of [[29,54,.9],[37,54.6,1],[45,54,.85],[53,54.5,.95]])tree(peach,x,z,s)
+ // 南埠货栈：草棚加一摞货箱。
+ const yard=new T.Group();yard.position.set(15,0,51);root.add(yard)
+ for(const [x,z] of [[-2.4,-1.6],[2.4,-1.6],[-2.4,1.6],[2.4,1.6]])cyl(yard,wood,x,1.7,z,.15,.15,3.4,6)
+ box(yard,0xd8b15f,0,3.55,0,6,.3,4.4).rotation.x=.12
+ for(const [x,y,z] of [[-1.3,.5,-.6],[0,.5,-.6],[1.3,.5,-.6],[-.65,1.5,-.6],[.65,1.5,-.6],[-1,.5,.8],[.6,.5,.8]])box(yard,0xb8783f,x,y,z,1.1,1,1.1)
+ // 镇口牌坊：四柱三间。
+ const gate=new T.Group();gate.position.set(-15,0,51.5);gate.rotation.y=-.25;gate.scale.setScalar(.8);root.add(gate)
+ for(const x of [-4.2,-1.5,1.5,4.2])cyl(gate,stone,x,3,0,.35,.4,6,8)
+ box(gate,stone,0,5.7,0,9.4,.5,.7)
+ box(gate,red,0,6.6,0,3.2,1,.3);box(gate,gold,0,6.6,.17,2.6,.7,.05)
+ roof(gate,tile,0,7.6,0,4.4,1.2,1.6);roof(gate,tile,-2.9,6.7,0,2.8,.9,1.2);roof(gate,tile,2.9,6.7,0,2.8,.9,1.2)
+ return {
+   shrine,
+   update(town,t){
+     const level=town.shrine
+     for(const p of pillars)p.visible=level>=2
+     plaque.visible=level>=2
+     for(const l of lamps){l.visible=level>=2;l.rotation.z=.08*Math.sin(t*1.7)}
+     statue.material.emissive.setHex(level>=3?0x7a4a10:0)
+     glow.intensity=level>=3?6+Math.sin(t*2):0
+     walls.material.color.setHex(level>=2?0xffe0b0:cream)
+     const puffs=Math.min(6,1+Math.floor(town.incense/8))
+     smoke.forEach((s,i)=>{
+       const k=(t*.35+i/6)%1
+       s.visible=i<puffs
+       s.position.set(.25*Math.sin(t+i*2),1.9+k*3.2,2.5+.2*Math.cos(t*.7+i))
+       s.scale.setScalar(.6+k*1.6);s.material.opacity=.55*(1-k)
+     })
+     const goods=Object.entries(town.items).flatMap(([id,n])=>Array(Math.min(n,6)).fill(item(id).rank))
+     gifts.forEach((g,i)=>{g.visible=i<goods.length;if(i<goods.length)g.material.color.setHex([0,0xd8c79a,0x6fb3a8,0xe7a54e][goods[i]])})
+     lanterns.visible=town.has('lanterns')
+     swing.forEach((l,i)=>l.rotation.x=.12*Math.sin(t*1.3+i))
+     peach.visible=town.has('peach');yard.visible=town.has('yard');gate.visible=town.has('gate')
+     sticks.forEach(s=>s.visible=town.incense>0)
+   }
+ }
+}
+
+// 土地庙面板：居民、供品、建设、赛会。
+const PAGES=[['folk','居民'],['gifts','供品'],['works','建设'],['fair','赛会']]
+const hearts=n=>'♥'.repeat(n)+'♡'.repeat(5-n)
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+export function shrineUI(town,{onChange}={}){
+ document.body.insertAdjacentHTML('beforeend',`<dialog id="templeDlg" aria-labelledby="templeTitle">
+ <div class="tTop"><div><h2 id="templeTitle">${HOME}土地庙</h2><p id="ledger"></p></div><button id="templeClose" title="关闭" aria-label="关闭">✕</button></div>
+ <div class="tTabs" role="tablist">${PAGES.map(([id,t])=>`<button role="tab" id="tab_${id}" data-page="${id}">${t}</button>`).join('')}</div>
+ <div id="templeBody" role="tabpanel"></div></dialog><div id="toasts" aria-live="polite"></div>`)
+ const dlg=document.getElementById('templeDlg'),body=document.getElementById('templeBody')
+ let page='folk',picking=null,note={},last=''
+ document.getElementById('templeClose').onclick=()=>dlg.close()
+ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()})
+ for(const [id] of PAGES)document.getElementById('tab_'+id).onclick=()=>{page=id;picking=null;render()}
+ const ledger=()=>`第 ${town.day} 日 · 镇财 ${town.cash} 文 · 香火 ${town.incense} · 赛会还有 ${town.daysToFair} 日`
+ function folk(){
+   const w=town.wish&&villager(town.wish.who)
+   const inv=Object.entries(town.items)
+   return (w?`<p class="wish">今日心愿：<b>${w.name}</b>想要<b>${TAGS[town.wish.tag]}</b>。送对了，好感翻倍，再添香火。</p>`:'<p class="wish">今天的心愿已经了了。</p>')+
+   '<ul class="folk">'+VILLAGERS.map(v=>{
+     const h=town.hearts(v.id),pts=town.points[v.id],next=h>=5?1:(pts%25)/25
+     const pick=picking===v.id?`<div class="pick">${inv.length?inv.map(([id,n])=>{const it=item(id)
+       return `<button data-give="${id}" class="r${it.rank}">${it.name}<small>×${n}</small>${town.wish?.who===v.id&&town.wish.tag===it.tag?'<i>心愿</i>':''}</button>`}).join(''):'<span>供桌上还没有东西。帮镇上的人做点事，他们会来上供。</span>'}</div>`:''
+     return `<li><div class="who"><b>${v.name}</b><span>${v.role} · ${v.where}</span></div>
+      <div class="hearts" aria-label="${h} 颗心">${hearts(h)}</div><div class="bar"><i style="width:${Math.round(next*100)}%"></i></div>
+      <p class="line">${esc(note[v.id]||(h?'“'+v.lines[h===5?2:h>=3?1:0]+'”':'还不太认得你。去'+v.where+'帮帮忙吧。'))}</p>
+      <div class="meta">今日帮忙 ${town.work[v.id]}/12</div>
+      <button class="give" data-who="${v.id}" ${town.gifted[v.id]?'disabled':''}>${town.gifted[v.id]?'今日已赐':'赐福'}</button>${pick}</li>`}).join('')+'</ul>'
+ }
+ function gifts(){
+   const seen=ITEMS.filter(i=>town.seen[i.id]).length
+   const inv=Object.entries(town.items)
+   return `<p class="wish">供桌上的东西可以赐给居民。各人喜好不同，送对了好感涨得多。</p>
+   <h3>供桌</h3>${inv.length?'<ul class="items">'+inv.map(([id,n])=>{const it=item(id)
+     return `<li class="r${it.rank}"><b>${it.name}</b><small>${RANKS[it.rank]} · ${TAGS[it.tag]} · ×${n}</small><p>${it.text}</p></li>`}).join('')+'</ul>':'<p class="empty">还空着。</p>'}
+   <h3>图鉴 ${seen}/${ITEMS.length}</h3><ul class="book">${ITEMS.map(i=>town.seen[i.id]?`<li class="r${i.rank}">${i.name}</li>`:'<li class="unknown">？</li>').join('')}</ul>`
+ }
+ function works(){
+   return '<p class="wish">镇财和香火都花在镇上看得见的地方。建成后去全镇看看。</p><ul class="works">'+PROJECTS.map(p=>{
+     const why=town.canBuild(p.id),done=town.has(p.id)
+     return `<li class="${done?'done':''}"><div><b>${p.name}</b><p>${p.text}</p><small>${p.cost} 文${p.incense?' · 香火 '+p.incense:''}${p.friends?' · '+p.friends+' 位居民 3♥':''}${p.after?' · 先'+project(p.after).name:''}</small></div>
+      <button data-build="${p.id}" ${why?'disabled':''} title="${esc(why||'兴建')}">${done?'已建成':why||'兴建'}</button></li>`}).join('')+'</ul>'
+ }
+ function fair(){
+   const rows=town.table(),r=town.results
+   return `<p class="wish">每七日一届赛会，西湖八镇比本周进账、建设和人望（每颗心算 10 分）。其余七镇由各自的神按同一张建设表经营。</p>
+   <p class="score">本周河湾：进账 ${town.week} + 建设 ${town.buildValue} + 人望 ${10*town.totalHearts} = <b>${town.score()}</b>　· 还有 ${town.daysToFair} 日开赛</p>
+   <ol class="rank">${rows.map(x=>`<li class="${x.home?'home':''}"><span>${x.rank}</span><b>${x.name}</b><small>${x.god}</small><em>${x.score}</em></li>`).join('')}</ol>
+   ${r?`<h3>上一届（第 ${r.fair} 届）</h3><p>河湾列第 ${r.rank} 名，得${item(r.prize).name}，香火 +${r.incense}。</p>`:''}`
+ }
+ function render(){
+   document.getElementById('ledger').textContent=ledger()
+   for(const [id] of PAGES)document.getElementById('tab_'+id).setAttribute('aria-selected',String(id===page))
+   if(page==='gifts')town.unread=0
+   const html={folk,gifts,works,fair}[page]()
+   if(html!==last){last=html;const top=body.scrollTop;body.innerHTML=html;body.scrollTop=top}
+ }
+ body.addEventListener('click',e=>{
+   const b=e.target.closest('button');if(!b||b.disabled)return
+   if(b.dataset.who){picking=picking===b.dataset.who?null:b.dataset.who;render()}
+   else if(b.dataset.give){
+     const r=town.give(picking,b.dataset.give);note[picking]=r.text;picking=null;render();onChange?.()
+   }
+   else if(b.dataset.build){town.build(b.dataset.build);render();onChange?.()}
+ })
+ const toasts=document.getElementById('toasts')
+ function toast(e){
+   const d=document.createElement('div');d.className='toast '+e.type;d.textContent=e.text
+   toasts.append(d);while(toasts.children.length>3)toasts.firstChild.remove()
+   setTimeout(()=>d.classList.add('out'),e.type==='story'||e.type==='fair'?6000:3200)
+   setTimeout(()=>d.remove(),e.type==='story'||e.type==='fair'?6600:3800)
+ }
+ let shown=0
+ return {
+   open(p){page=p||page;picking=null;note={};render();if(!dlg.open)dlg.showModal()},
+   get isOpen(){return dlg.open},
+   ledger,
+   // 每帧取新消息。面板开着时刷新数字，选物品时不打断。
+   tick(now){
+     for(const e of town.events.splice(0))toast(e)
+     if(dlg.open&&now-shown>1000&&!picking){shown=now;render()}
+   }
+ }
+}
