@@ -182,10 +182,12 @@ export function townDecor(scene,m){
      for(const k of ['winehouse','host','flame','supper','diner','fishPlate'])hidden(m[k],has('winehouse'))
      for(const k of ['teahouse','teaHost','whisk','foam','scholar','teaCup'])hidden(m[k],has('teahouse'))
    },
-   update(town,t){
+   // clear：开场动画时庙前不站人，免得挡住片名镜头。
+   update(town,t,clear=false){
      const dt=Math.min(.1,Math.max(0,t-last));last=t
      const crowd=Math.min(walkers.length,2+3*(town.level-1)+Math.floor(town.totalHearts/8))
-     walkers.forEach((k,i)=>{k.w.visible=i<crowd;if(i<crowd)walk(k,dt,t)})
+     walkers.forEach((k,i)=>{k.w.visible=i<crowd;if(i<crowd)walk(k,dt,t)
+       if(clear&&Math.hypot(k.w.position.x-SHRINE[0],k.w.position.z-SHRINE[2])<12)k.w.visible=false})
      for(const p of sparks){
        if(p.life<=0)continue
        p.life-=dt*.8;p.v.y-=dt*4;p.s.position.addScaledVector(p.v,dt);p.s.rotation.y+=dt*6

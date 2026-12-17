@@ -353,7 +353,7 @@ function draw(now){
  if(!overview&&old!==g.bridge)updateUI()
  if(overview){lake.draw(g.time);prayers.tick(now);requestAnimationFrame(draw);return}
  const q=g.market
- decor.update(town,g.time)
+ decor.update(town,g.time,cine.on)
  animateMarket(q,g.time)
  southView(m,g.harbor,g.time,g.inside||zone===1||zone===2)
  decor.gate(town)
