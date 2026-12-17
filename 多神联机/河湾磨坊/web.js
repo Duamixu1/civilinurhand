@@ -12,7 +12,7 @@ import {Users,Gift,Landmark,Trophy} from 'lucide'
 import {Town,KEY,villager,TAGS} from './god.js'
 import {townDecor,shrineUI,SHRINE} from './shrine-view.js'
 import {hud} from './hud.js'
-import {cinematic,coach,board,pickups} from './story-view.js'
+import {cinematic,coach,board,pickups,lotView} from './story-view.js'
 import {prayerView} from './prayer-view.js'
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
 const render=new T.WebGLRenderer({canvas,antialias:true})
@@ -26,7 +26,11 @@ for(const [name,part] of Object.entries(m)){
  scene.add(part);part.receiveShadow=part.castShadow=true
 }
 const query=new URLSearchParams(location.search)
-if(query.has('fresh'))localStorage.removeItem(KEY)
+// ?fresh 清空存档后从地址里去掉，免得刷新时又清一次。
+if(query.has('fresh')){
+ localStorage.removeItem(KEY)
+ const url=new URL(location.href);url.searchParams.delete('fresh');history.replaceState(null,'',url)
+}
 const town=Town.load(localStorage)
 if(query.has('day'))town.dayLength=Math.max(5,+query.get('day')||120)
 town.quiet=query.has('quiet')
@@ -133,7 +137,7 @@ function southAct(i){
 points.forEach((id,i)=>$(id).onclick=()=>southAct(i))
 const pages=[['godFolk',Users,'居民','folk'],['godGifts',Gift,'供品','gifts'],['godWorks',Landmark,'建设','works'],['godFair',Trophy,'赛会','fair']]
 document.querySelector('footer').insertAdjacentHTML('beforeend',pages.map(([id,,label])=>`<button id="${id}" title="${label}" hidden></button>`).join(''))
-const temple=shrineUI(town,{onChange:saveTown,onIntro:()=>opening()})
+const temple=shrineUI(town,{onChange:saveTown,onIntro:()=>opening(),onLot:()=>lots.show()})
 const prayers=prayerView(town,{m,cam,go:i=>{stop();visit(i)},visible:()=>!overview&&!busy&&!cine.on,burst:(p,c)=>decor.burst(p,c)})
 const cine=cinematic(cam,{burst:(p,c=0xffd36b)=>decor.burst(p,c),onDone:()=>{
  const first=!town.greeted
@@ -146,17 +150,27 @@ const ranks=board(town,{open:p=>{stop();temple.open(p)}})
 const shown=el=>el&&!el.hidden&&el.offsetParent!==null&&el.getBoundingClientRect()
 const tutor=coach(town,{onDone:saveTown,find:at=>{
  if(cine.on||busy)return null
- if(at==='prayer')return shown([...document.querySelectorAll('.prayer')].find(e=>!e.hidden))
- if(at==='pick')return picks.first()
+ if(at==='prayer')return $('prayPop').hidden?shown([...document.querySelectorAll('.prayer')].find(e=>!e.hidden)):shown($('prayGo'))
+ if(at==='pick')return g.inside?shown($('enter')):picks.first()
  return shown(document.querySelector(at))
 }})
+// 建成新东西：镜头飞过去，放光点，打出名字，再飞回来。
+const SITES={tofu:[55,3,6.4],port:[16,1.5,36],teahouse:[-19,3,36],winehouse:[41,3,36],shrine2:[SHRINE[0],2.5,SHRINE[2]],shrine3:[SHRINE[0],2.5,SHRINE[2]],
+ lanterns:[29,5,6],yard:[15,2,51],peach:[41,2,54],gate:[-15,4,51.5]}
+function party(e){
+ const at=SITES[e.id];if(!at||overview||cine.on)return
+ stop();if(g.inside){g.inside=false;updateUI()}
+ const back={pos:cam.position.toArray(),at:ctrl.target.toArray()}
+ cine.celebrate(performance.now(),back,at,{small:'恭喜',big:e.name+(e.shop?' 开张':' 落成'),sub:e.shop?'开张大吉，生意兴隆':'河湾又添了一景'},()=>{ctrl.enabled=!overview;home()})
+}
 // 开场动画：在河湾上空拍一圈。重看也走这里。
 function opening(){
  stop();overview=false;g.inside=false;zone=0;spot=-1
  lake.show(false);updateUI();ctrl.enabled=false
  cine.play(performance.now())
 }
-const status=hud(town,{open:p=>{stop();temple.open(p)},news:()=>{stop();prayers.showNews()}})
+const lots=lotView(town,{onDraw:saveTown})
+const status=hud(town,{open:p=>{stop();temple.open(p)},news:()=>{stop();prayers.showNews()},lot:()=>{stop();lots.show()}})
 for(const [id,ic,label,page] of pages){icon(id,ic,label);$(id).onclick=()=>{stop();temple.open(page)}}
 for(const [i,id] of tabs.entries())$(id).onclick=()=>{zone=i;spot=-1;stop();updateUI();home()}
 icon('tea',Soup,'豆浆摊');icon('tofu',Package,'豆腐铺')
@@ -349,7 +363,7 @@ function draw(now){
  const old=g.bridge,spin=g.angle
  if(hold)g.push(dt*2.4)
  if(!$('restart').open){g.tick(dt);town.observe(g,dt)}
- temple.tick(now,e=>prayers.take(e)||e.type==='build'&&(updateUI(),false));status.tick(now);ranks.tick(now);tutor.tick()
+ temple.tick(now,e=>prayers.take(e)||e.type==='build'&&(updateUI(),party(e),false));status.tick(now);ranks.tick(now);tutor.tick()
  if(!overview&&old!==g.bridge)updateUI()
  if(overview){lake.draw(g.time);prayers.tick(now);requestAnimationFrame(draw);return}
  const q=g.market

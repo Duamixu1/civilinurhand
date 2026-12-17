@@ -78,8 +78,8 @@ export function prayerView(town,{m,cam,go,visible,burst}){
    el.innerHTML=`<p class="iStep">第 ${s.day} 日收账</p><div class="sGrid">
    <span><b>${s.income}</b>文进账</span><span><b>${s.answered}</b>件应愿</span><span><b>${s.missed}</b>件落空</span>
    <span><b>${s.miracles}</b>次神迹</span><span><b>${s.hearts>=0?'+':''}${s.hearts}</b>颗心</span><span><b>${s.level}</b>繁华</span></div>
-   <p class="sNote">今早香火 +${s.incense}。点一下收起。</p>`
-   el.hidden=false;hideAt=performance.now()+9000
+   <p class="sNote">今早香火 +${s.incense}</p>`
+   el.hidden=false;hideAt=performance.now()+6000
  }
  $('summary').onclick=()=>$('summary').hidden=true
  // 赛会揭晓
@@ -95,12 +95,17 @@ export function prayerView(town,{m,cam,go,visible,burst}){
    // 只处理泡泡要用的事件，其余留给提示条。
    take(e){
      if(e.type==='coin'){coin(e.who,e.text+'文','gain');return true}
+     // 小事只在人头顶飘一下，不占提示条。
      if(e.type==='miracle'||e.type==='answer'){
        const o=anchor(e.who)
        if(o&&burst){o.getWorldPosition(v);v.y+=3;burst(v.clone(),e.type==='miracle'?0xb07cff:0xffd36b)}
-       if(e.type==='miracle')coin(e.who,e.text,'magic')
-       return false
+       coin(e.who,e.type==='miracle'?e.text:'多谢土地爷！','magic')
+       return true
      }
+     if(e.type==='heart'){const n=/[+-]\d+/.exec(e.text);coin(e.who,'♥'+(n?n[0]:''),n&&n[0][0]==='-'?'sad':'love');return true}
+     if(e.type==='miss'&&e.who){coin(e.who,'唉……','sad');return true}
+     if(e.type==='pick'||e.type==='day')return true
+     if(e.type==='visit'){const o=anchor(e.who);if(o&&burst){o.getWorldPosition(v);v.y+=3;burst(v.clone(),0xffd36b)}return false}
      if(e.type==='summary'){summary(e.summary);return true}
      if(e.type==='fair'){fair(e.results);return false}
      if(e.type==='news'){return false}

@@ -79,16 +79,18 @@ export function townDecor(scene,m){
  const plots={tofu:plot(root,55,6.4,11,9,'豆腐铺'),port:plot(root,16,36,12,6,'南埠水市'),
    teahouse:plot(root,-19,36,12,8,'茶馆'),winehouse:plot(root,41,36,12,8,'酒楼')}
  // 灵材：发光的小物件，点一下收进庙里。
- const matColor={wood:0xa8703e,stone:0xb8c4bc,bamboo:0x7fb04a,blossom:0xf6a7c0,light:0xffe27a}
+ const matColor={wood:0xa8703e,stone:0xb8c4bc,bamboo:0x7fb04a,blossom:0xf6a7c0,light:0xffe27a,koi:0xff6a2a,chest:0x8a5a2b}
  const geoms={wood:new T.CylinderGeometry(.35,.4,2.4,6).rotateZ(Math.PI/2),stone:new T.DodecahedronGeometry(.75,0),
-   bamboo:new T.CylinderGeometry(.2,.2,3,6),blossom:new T.OctahedronGeometry(.6,0),light:new T.IcosahedronGeometry(.6,0)}
+   bamboo:new T.CylinderGeometry(.2,.2,3,6),blossom:new T.OctahedronGeometry(.6,0),light:new T.IcosahedronGeometry(.6,0),
+   koi:new T.ConeGeometry(.45,1.8,6).rotateX(Math.PI/2),chest:new T.BoxGeometry(1.3,.8,.9)}
  const shards=new Map()
  function shard(p){
    const [kind,x,y,z]=SPOTS[p.spot]
    const g=new T.Group();g.position.set(x,y+.5,z)
-   const body=new T.Mesh(geoms[kind],new T.MeshStandardMaterial({color:matColor[kind],emissive:matColor[kind],emissiveIntensity:.35,flatShading:true}))
-   const halo=new T.Mesh(new T.SphereGeometry(1.5,12,8),new T.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:.22,depthWrite:false}))
-   g.add(body,halo);root.add(g);return {g,body,halo}
+   const c=p.shiny?0xffc83a:matColor[kind]
+   const body=new T.Mesh(geoms[kind],new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:p.shiny?.7:.35,flatShading:true,metalness:p.shiny?.4:0}))
+   const halo=new T.Mesh(new T.SphereGeometry(p.shiny?2.1:1.5,12,8),new T.MeshBasicMaterial({color:p.shiny?0xffd84a:0xfff2b0,transparent:true,opacity:p.shiny?.32:.22,depthWrite:false}))
+   g.add(body,halo);root.add(g);return {g,body,halo,kind}
  }
  // 土地庙：三级。一级是小石龛，二级添红柱匾额，三级重塑金身。
  const shrine=new T.Group();shrine.position.set(...SHRINE);shrine.rotation.y=.35;root.add(shrine)
@@ -198,6 +200,9 @@ export function townDecor(scene,m){
      for(const p of town.picks){
        const s=shards.get(p.id)||shards.set(p.id,shard(p)).get(p.id)
        s.body.rotation.y=t*1.5+p.id;s.g.position.y=SPOTS[p.spot][2]+.6+.25*Math.sin(t*2.4+p.id)
+       // 锦鲤在河里来回游，时不时跃出水面。
+       if(s.kind==='koi'){const k=t*.6+p.id;s.g.position.z=SPOTS[p.spot][3]+4*Math.sin(k);s.body.rotation.y=Math.cos(k)>0?0:Math.PI
+         s.g.position.y=-1.2+Math.max(0,Math.sin(t*1.9+p.id))**6*2.6}
        s.halo.scale.setScalar(1+.15*Math.sin(t*4+p.id))
      }
      const level=town.shrine
@@ -228,15 +233,16 @@ export function townDecor(scene,m){
 const PAGES=[['folk','居民'],['gifts','供品'],['works','建设'],['fair','赛会']]
 const hearts=n=>'♥'.repeat(n)+'♡'.repeat(5-n)
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
-export function shrineUI(town,{onChange,onIntro}={}){
+export function shrineUI(town,{onChange,onIntro,onLot}={}){
  document.body.insertAdjacentHTML('beforeend',`<dialog id="templeDlg" aria-labelledby="templeTitle">
- <div class="tTop"><div><h2 id="templeTitle">${HOME}土地庙</h2><p id="ledger"></p><button id="templeIntro">重看开场</button></div><button id="templeClose" title="关闭" aria-label="关闭">✕</button></div>
+ <div class="tTop"><div><h2 id="templeTitle">${HOME}土地庙</h2><p id="ledger"></p><button id="templeIntro">重看开场</button> <button id="templeLot">求签</button></div><button id="templeClose" title="关闭" aria-label="关闭">✕</button></div>
  <div class="tTabs" role="tablist">${PAGES.map(([id,t])=>`<button role="tab" id="tab_${id}" data-page="${id}">${t}</button>`).join('')}</div>
  <div id="templeBody" role="tabpanel"></div></dialog><div id="toasts" aria-live="polite"></div>`)
  const dlg=document.getElementById('templeDlg'),body=document.getElementById('templeBody')
  let page='folk',picking=null,note={},last=''
  document.getElementById('templeClose').onclick=()=>dlg.close()
  document.getElementById('templeIntro').onclick=()=>{dlg.close();onIntro?.()}
+ document.getElementById('templeLot').onclick=()=>{dlg.close();onLot?.()}
  dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()})
  for(const [id] of PAGES)document.getElementById('tab_'+id).onclick=()=>{page=id;picking=null;render()}
  const ledger=()=>`第 ${town.day} 日 · 镇财 ${town.cash} 文 · 香火 ${town.incense} · 赛会还有 ${town.daysToFair} 日`
@@ -282,6 +288,7 @@ export function shrineUI(town,{onChange,onIntro}={}){
  }
  function render(){
    document.getElementById('ledger').textContent=ledger()
+   const lot=document.getElementById('templeLot');lot.disabled=!town.canDraw;lot.textContent=town.canDraw?'求签':'今日已求签'
    for(const [id] of PAGES)document.getElementById('tab_'+id).setAttribute('aria-selected',String(id===page))
    if(page==='gifts')town.unread=0
    const html={folk,gifts,works,fair}[page]()

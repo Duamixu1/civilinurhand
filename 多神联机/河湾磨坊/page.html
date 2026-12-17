@@ -186,6 +186,7 @@ footer,#mapbar{bottom:var(--bottom)}
 .hBar{display:block;height:3px;background:#e6dfc6;border-radius:2px;overflow:hidden}.hBar i{display:block;height:100%;width:0;background:#e0a53e}
 #hTask{font-size:13px;line-height:1.4;color:#5a3d1e;border-top:1px dashed #d8ccaa;padding-top:4px;white-space:normal}
 #hud.noTask #hTask{display:none}
+
 .hFloat{position:absolute;left:100%;top:-4px;margin-left:4px;font:bold 13px system-ui;color:#2f8a4a;pointer-events:none;animation:hUp 1.3s ease-out forwards}
 .hFloat.spend{color:#b8442e}
 @keyframes hUp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-18px)}}
@@ -262,7 +263,7 @@ footer,#mapbar{bottom:var(--bottom)}
 #bRows .up{animation:bUp 1.2s}#bRows .down{animation:bDown 1.2s}
 @keyframes bUp{from{background:#bde5c4}}@keyframes bDown{from{background:#f4b9a8}}
 #board.danger{box-shadow:0 0 0 2px #c43b24,0 6px 18px #c43b2440}#board.danger .bHead b:after{content:" 危";color:#fff;background:#c43b24;border-radius:3px;padding:0 3px;margin-left:4px;font-size:11px}
-.toast.quest{background:#ae3926ee;font-size:15px}.toast.pick{background:#4d6b2fee}.toast.rank{background:#6d5a4aee}
+.toast.quest{background:#ae3926ee;font-size:15px}.toast.rival{background:#8a3a2aee}.toast.pick{background:#4d6b2fee}.toast.rank{background:#6d5a4aee}
 #picks{position:fixed;inset:0;pointer-events:none;z-index:4}
 .pick{position:absolute;left:0;top:0;pointer-events:auto;min-width:0;min-height:0;padding:3px 9px;border-radius:12px;font-size:13px;font-weight:bold;background:#fff8d8;border:2px solid #f0c64a;color:#5a3d1e;box-shadow:0 0 12px #ffe27a;animation:pickGlow 1.6s infinite}
 .pick[hidden]{display:none}.pick.klight{background:#fff3b0}
@@ -291,8 +292,35 @@ footer,#mapbar{bottom:var(--bottom)}
 #templeDlg .works li.goal{outline:2px solid #e0a53e;background:#fff4dc}
 #templeDlg .folk li.away{opacity:.55}
 @media(max-width:920px) and (min-height:551px){#board{top:auto;bottom:calc(var(--bottom,16px) + 150px);width:168px;padding:5px 7px}#bRows li:not(.near):not(.home){display:none}}
-@media(max-height:550px){#board{top:calc(var(--top) + 52px);width:170px;padding:4px 7px}#bRows li:not(.near):not(.home){display:none}#hMats{display:none}}
+@media(max-height:550px){#hGoal{display:none}#board{top:calc(var(--top) + 52px);width:170px;padding:4px 7px}#bRows li:not(.near):not(.home){display:none}#hMats{display:none}}
 @media(max-height:550px) and (max-width:779px){#board{top:calc(var(--top) + 92px)}}
+
+#hLot{font:bold 12px system-ui;color:#6b4a2a;white-space:nowrap}#hLot.ready{color:#fff;background:#c43b24;border-radius:10px;padding:1px 8px;cursor:pointer;animation:lotGlow 2s infinite}
+@keyframes lotGlow{50%{box-shadow:0 0 0 3px #c43b2433}}
+#templeLot{border-radius:5px;min-height:0;min-width:0;padding:2px 8px;margin-top:6px;font-size:12px;box-shadow:none;background:#c43b24;color:#fff}#templeLot:disabled{background:#e6dfc6;color:#8a7a5a}
+#lotDlg{color:#1b473d;background:#fffdf2;border-radius:12px;border:1px solid #d9c9a0;box-shadow:0 14px 60px #0b2a2c66;width:min(360px,90vw);padding:20px 22px 16px;text-align:center}
+#lotDlg::backdrop{background:#0f2c2c88}
+#lotTube{position:relative;width:70px;height:110px;margin:64px auto 6px;border-radius:8px 8px 14px 14px;background:linear-gradient(#a8462e,#7a2e1e);box-shadow:inset 0 -8px 0 #5a2014}
+#lotTube i{position:absolute;bottom:80px;width:6px;height:46px;background:#e9cf98;border-radius:2px}
+#lotTube i:nth-child(1){left:14px;transform:rotate(-8deg)}#lotTube i:nth-child(2){left:24px;transform:rotate(-3deg)}#lotTube i:nth-child(3){left:33px}#lotTube i:nth-child(4){left:42px;transform:rotate(4deg)}#lotTube i:nth-child(5){left:51px;transform:rotate(9deg)}
+#lotTube b{position:absolute;left:31px;bottom:80px;width:8px;height:52px;background:#ffd36b;border-radius:2px;opacity:0}
+#lotTube.shake{animation:lotShake .18s 7 alternate}
+#lotTube.out b{animation:lotOut .5s forwards}
+@keyframes lotShake{from{transform:rotate(-12deg)}to{transform:rotate(12deg)}}
+@keyframes lotOut{from{opacity:1;transform:translateY(0)}to{opacity:1;transform:translateY(-26px) rotate(14deg)}}
+#lotCard{animation:pIn .4s ease-out}#lotCard[hidden]{display:none}
+#lotRank{margin:0;font:bold 14px system-ui;color:#2f6b4f;letter-spacing:2px}#lotRank.top{color:#c43b24}#lotRank.low{color:#7a6a5a}
+#lotTitle{margin:2px 0 8px;font-size:28px;letter-spacing:4px}
+#lotPoem{margin:0 0 10px;font-size:16px;line-height:1.7;color:#4a3a2a}
+#lotEffect{margin:0 0 6px;font-weight:bold;color:#ae3926}
+#lotTip{margin:0;font-size:13px;color:#5f6f63;line-height:1.5}
+#lotOk[hidden]{display:none}#lotOk{background:#164b40;color:#fff9db}
+.pop.love{color:#e0457a}.pop.sad{color:#7a6a5a;font-size:14px}
+.pick.shiny{background:#ffe680;border-color:#e0a53e;box-shadow:0 0 18px #ffc23a}.pick.kkoi{background:#ffe2d0;border-color:#ff7a3a}.pick.kchest{background:#f1dfc0;border-color:#a8703e}
+.toast.surprise{background:#c9861aee;font-size:15px}.toast.visit{background:#2f6b4fee}
+.party #cineText{display:none}
+#summary{top:auto;bottom:calc(var(--bottom) + 120px);transform:translateX(-50%);padding:10px 14px;width:min(330px,88vw);pointer-events:none;box-shadow:0 8px 24px #0b2a2c40}
+#summary .sGrid{margin:4px 0}#summary .sGrid b{font-size:16px}#summary .sGrid span{padding:3px 2px}
 </style>
 <body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><button id="backLake" title="回到西湖"></button>
 <div id="lakeUI"><div id="locale"></div><div id="pins" hidden></div><div id="zoom"></div><div id="mapbar"></div>

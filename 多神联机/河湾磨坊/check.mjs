@@ -63,7 +63,7 @@ check(port.done.every(n=>n>10))
  check.equal(t.totalHearts,0)
  check(VILLAGERS.every(v=>t.points[v.id]===0))
  check(t.cash>0&&t.cash===t.earned)
- check.equal(t.day,4)
+ check.equal(t.day,2)
 }
 const SHOPS=['tofu','port','teahouse','winehouse']
 {
@@ -112,7 +112,9 @@ const SHOPS=['tofu','port','teahouse','winehouse']
  check.equal(g.harbor.trips,0,'no boats before the wharf opens')
  check(t.prayers.every(p=>t.here(p.kind==='bridge'?'porter':p.kind==='grind'?'master':'cook')))
  check(t.goal().includes('漂木'))
+ check(t.tip()[0].length>0,'money tip after the tutorial')
  t.cash=80;t.mats.wood=2;t.mats.stone=2
+ check.deepEqual(t.tip()[1],'works')
  check.equal(t.build('tofu'),'')
  check(t.here('maker')&&t.open(1))
  for(let n=0;n<30*2;n++){g.tick(1/30);t.observe(g,1/30)}
@@ -128,28 +130,51 @@ const SHOPS=['tofu','port','teahouse','winehouse']
  while(t.tut<3&&n++<30*90){if(g.phase==='wait')g.palm=true;g.tick(1/30);t.observe(g,1/30)}
  g.palm=false
  check.equal(t.tut,3)
- for(let i=0;i<5;i++){g.tick(1/30);t.observe(g,1/30)}
+ n=0
+ while(!t.prayers.some(p=>p.kind==='grind')&&n++<30*60){g.tick(1/30);t.observe(g,1/30)}
  const grind=t.prayers.find(p=>p.kind==='grind')
  check(grind&&grind.tut)
- check.equal(t.cast(grind.id),'')
+ // 进磨坊推磨：亲手应愿。
+ g.inside=true;g.tick(1/30);t.observe(g,1/30)
  check.equal(t.tut,4)
+ for(let i=0;i<30*5&&t.tut===4;i++){g.push(.3);g.tick(1/30);t.observe(g,1/30)}
+ check.equal(t.tut,5)
+ check(grind.done)
+ g.inside=false
  g.tick(1/30);t.observe(g,1/30)
  check.equal(t.picks.length,1)
- check.equal(t.collect(t.picks[0].id),SPOTS[t.picks[0]?.spot??1][0])
- check.equal(t.tut,5)
+ check.equal(t.collect(t.picks[0].id),SPOTS[1][0])
+ check.equal(t.tut,6)
  t.tutNext(TUT_DONE)
  for(let i=0;i<40;i++){g.tick(1/30);t.observe(g,1/30)}
  check.equal(t.quest,1)
  check.equal(QUESTS.length,10)
 }
-// 拾灵：指引之后才冒出来，最多四处。
+// 拾灵：指引之后才冒出来，最多三处。金光的给三份，锦鲤送宝物，木匣开出钱、灵材或宝物。
 {
  const t=new Town(),g=new Mill()
  t.welcome();t.skipTutorial()
  for(let n=0;n<30*240;n++){g.tick(1/30);t.observe(g,1/30)}
- check(t.picks.length>0&&t.picks.length<=4)
- const kind=t.collect(t.picks[0].id)
- check.equal(t.mats[kind],1)
+ check(t.picks.length>0&&t.picks.length<=3)
+ const spot=SPOTS.findIndex(s=>s[0]==='stone')
+ t.picks=[{id:900,spot,shiny:true},{id:901,spot:SPOTS.findIndex(s=>s[0]==='koi'),life:25},{id:902,spot:SPOTS.findIndex(s=>s[0]==='chest')}]
+ const stone=t.mats.stone,items=Object.values(t.items).reduce((a,b)=>a+b,0)
+ check.equal(t.collect(900),'stone');check.equal(t.mats.stone,stone+3)
+ check.equal(t.collect(901),'koi');check.equal(Object.values(t.items).reduce((a,b)=>a+b,0),items+1)
+ check.equal(t.collect(902),'chest')
+ check(t.events.filter(e=>e.type==='surprise').length>=3)
+}
+// 求签：每天一次，好签给当天的好运。
+{
+ const t=new Town();t.welcome();t.skipTutorial()
+ check(t.canDraw)
+ const l=t.draw()
+ check(l&&l.name&&l.poem)
+ check(!t.canDraw&&t.draw()===null)
+ check.equal(t.buff,l.buff)
+ t.lot={day:t.day,i:0}
+ const p=t.price(0,false);t.lot=null
+ check(p>t.price(0,false),'上上签 sells dearer')
 }
 // 祈愿：挑夫在断口前求助，施虹桥后过河；没人帮的摊子出餐打六折。
 {
@@ -198,7 +223,7 @@ const SHOPS=['tofu','port','teahouse','winehouse']
 }
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 // 主流程跳过开场介绍；介绍本身单独测。
-const skipIntro=key=>{if(!localStorage.getItem(key))localStorage.setItem(key,'{"greeted":true,"tut":6,"quest":6,"built":["tofu","port","teahouse","winehouse"]}')}
+const skipIntro=key=>{if(!localStorage.getItem(key))localStorage.setItem(key,'{"greeted":true,"tut":7,"quest":6,"built":["tofu","port","teahouse","winehouse"]}')}
 try{
  {
   const page=await browser.newPage({viewport:{width:1280,height:800}})
@@ -222,9 +247,18 @@ try{
   await page.mouse.move(palm.x+palm.width/2,palm.y+palm.height/2);await page.mouse.down()
   await page.waitForFunction(()=>document.getElementById('coachStep').textContent.includes('4 /'),null,{timeout:60000})
   await page.mouse.up()
-  await page.waitForSelector('.prayer:not([hidden])')
+  // 石老爹：亲手去帮，进磨坊按住推磨。
+  await page.waitForSelector('.prayer:not([hidden])',{timeout:60000})
   await page.click('.prayer:not([hidden]) >> nth=0',{force:true})
-  await page.click('#prayCast')
+  await page.click('#prayGo')
+  await page.waitForFunction(()=>document.body.classList.contains('in')&&!document.body.classList.contains('changing'))
+  await page.waitForFunction(()=>document.getElementById('coachStep').textContent.includes('5 /'))
+  const push=await page.locator('#palm').boundingBox()
+  await page.mouse.move(push.x+push.width/2,push.y+push.height/2);await page.mouse.down()
+  await page.waitForFunction(()=>document.getElementById('coachStep').textContent.includes('6 /'),null,{timeout:20000})
+  await page.mouse.up()
+  await page.click('#enter')
+  await page.waitForFunction(()=>!document.body.classList.contains('in')&&!document.body.classList.contains('changing'))
   await page.waitForSelector('.pick:not([hidden])')
   await page.screenshot({path:'proof/指引1280.png'})
   await page.click('.pick:not([hidden]) >> nth=0',{force:true})
@@ -232,6 +266,13 @@ try{
   await page.click('#coachOk')
   await page.waitForSelector('#coach',{state:'hidden'})
   await page.waitForFunction(()=>document.getElementById('hud').textContent.includes('主线 2/10'))
+  // 求签：状态牌上点「求签」，签筒摇完掉出一支签。
+  await page.waitForFunction(()=>document.getElementById('hLot').textContent.startsWith('求签'))
+  await page.click('#hLot')
+  await page.waitForSelector('#lotCard:not([hidden])',{timeout:5000})
+  await page.screenshot({path:'proof/求签1280.png'})
+  await page.click('#lotOk')
+  await page.waitForFunction(()=>document.getElementById('hLot').textContent.startsWith('签·'))
   check((await page.innerText('#hMats')).includes('漂木 1'))
   // 没开张的铺子：豆腐铺按钮藏着；建成后出现。
   await page.click('#east')
@@ -256,7 +297,7 @@ try{
   const page=await browser.newPage({viewport:{width:1280,height:800}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.addInitScript(key=>localStorage.setItem(key,'{"greeted":true,"tut":6,"quest":1,"cash":90,"mats":{"wood":2,"stone":2,"bamboo":0,"blossom":0,"light":0}}'),KEY)
+  await page.addInitScript(key=>localStorage.setItem(key,'{"greeted":true,"tut":7,"quest":1,"cash":90,"mats":{"wood":2,"stone":2,"bamboo":0,"blossom":0,"light":0}}'),KEY)
   await page.goto(new URL('./河湾磨坊.html?quiet',import.meta.url).href)
   await page.click('#showPlaces');await page.click('#goTown')
   await page.waitForSelector('body:not(.onLake)',{state:'attached'})
@@ -268,7 +309,12 @@ try{
   await page.click('[data-build="tofu"]')
   await page.waitForFunction(()=>!document.getElementById('tofu').hidden)
   await page.click('#templeClose')
-  check((await page.innerText('#toasts')).includes('周师傅'))
+  // 开张：镜头飞过去，打出「豆腐铺 开张」。
+  await page.waitForFunction(()=>document.getElementById('cineTitle').classList.contains('show'),null,{timeout:8000})
+  check.equal(await page.textContent('#cineBig'),'豆腐铺 开张')
+  await page.screenshot({path:'proof/开张1280.png'})
+  check((await page.textContent('#toasts')).includes('周师傅'))
+  await page.waitForSelector('#cine',{state:'hidden',timeout:10000})
   check.deepEqual(errors,[])
   await page.close()
  }
@@ -295,8 +341,7 @@ try{
   await page.waitForSelector('#summary:not([hidden])',{timeout:60000})
   await page.waitForTimeout(600)
   await page.screenshot({path:'proof/收账'+w+'.png'})
-  await page.click('#summary')
-  check(await page.locator('#summary').isHidden())
+  await page.waitForSelector('#summary',{state:'hidden',timeout:10000})
   check.deepEqual(errors,[])
   await page.close()
  }
