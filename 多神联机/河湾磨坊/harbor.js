@@ -8,6 +8,22 @@ export class Harbor {
  }
  get loaded(){return this.phase==='sail'||this.phase==='dock'}
  get free(){return !this.stock[0]&&!this.stock[1]}
+ // Time until automatic unloading, assuming no further input. A player
+ // may still speed the boat up after Changgen has set out.
+ untilSecondLift(){
+   const travelTime=d=>d-Math.min(this.extra,d/2.8)*1.8
+   if(this.trips>=2)return 0
+   if(this.trips===0){
+     const left=this.phase==='lift'?(1-this.lift)*1.6:
+       (this.phase==='sail'?travelTime((1-this.travel)*8.4)+3.6:3.6-this.delay)+1.6
+     return left+9+3.5+8.4+3.6
+   }
+   if(this.phase==='lift')return 0
+   if(this.phase==='dock')return 3.6-this.delay
+   const left=this.phase==='return'?9*this.travel+3.5+8.4:
+     this.phase==='load'?3.5-this.delay+8.4:(1-this.travel)*8.4
+   return travelTime(left)+3.6
+ }
  get x(){return -1.4+4.4*this.travel}
  get z(){return 18.35+15.65*this.travel}
  get length(){return this.target?34:26}

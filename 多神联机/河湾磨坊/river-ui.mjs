@@ -1,0 +1,51 @@
+import {chromium} from 'playwright'
+import {strict as assert} from 'node:assert'
+import {mkdirSync} from 'node:fs'
+mkdirSync('proof',{recursive:true})
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+ for(const [width,height] of [[1190,760],[390,844],[844,390]]){
+   const p=await browser.newPage({viewport:{width,height}})
+   const errors=[]
+   p.on('pageerror',err=>errors.push(err.message))
+   await p.goto(new URL('河湾磨坊.html#folk',import.meta.url).href)
+   await p.click('#skipDawn')
+   const aid=j=>p.locator('.riverAid').nth(j)
+   const message=word=>p.waitForFunction(w=>document.querySelector('#voice').textContent.includes(w),word,{timeout:20000})
+   const snap=name=>p.screenshot({path:'proof/河湾合力-'+name+width+'.png'})
+   for(let i=0;i<3;i++)await p.click('#fairSpeed')
+   await aid(0).waitFor()
+   await snap('桥头')
+   if(width===1190){
+     const r=await aid(0).boundingBox()
+     await p.mouse.move(r.x+r.width/2,r.y+r.height+14)
+     await p.mouse.down()
+     await message('桥搭好了')
+     await p.mouse.up()
+   }else await aid(0).click()
+   await message('桥搭好了')
+   await aid(1).waitFor()
+   await aid(2).waitFor()
+   await snap('河湾')
+   await aid(1).click()
+   await message('请桂婆')
+   await aid(2).click()
+   await message('给长根')
+   await snap('卸船')
+   await message('赶早送到')
+   await message('省了 3 文')
+   await snap('晚饭')
+   await message('船家歇招')
+   await p.click('#audit')
+   const text=await p.innerText('#fairDetail')
+   assert.match(text,/存饭 6 份/)
+   assert.match(text,/卸船\s+停招/)
+   await p.locator('#accounts button').nth(3).click()
+   assert.match(await p.innerText('#fairDetail'),/赶早赏 2 文/)
+   await p.locator('#accounts button').nth(4).click()
+   assert.match(await p.innerText('#fairDetail'),/磨坊请饭/)
+   assert.deepEqual(errors,[])
+   console.log('River OK',width)
+   await p.close()
+ }
+}finally{await browser.close()}

@@ -8,9 +8,10 @@ internal data class P(val x:Float,val y:Float,val z:Float) {
 
 internal data class Finger(val id:Int, val tip:P, val palm:P, val up:Boolean, val pinch:Boolean)
 
-internal class Mill {
-    val market=Market()
-    val harbor=Harbor()
+internal class Mill(val day:Morning?=null) {
+    var market=Market()
+    var river:River?=null
+    var harbor=Harbor()
     private var marketHit=-1
     fun marketInput(hands:List<Finger>){
         val hit=when{
@@ -67,6 +68,7 @@ internal class Mill {
         pending=false
     }
     fun remove(){
+        if(river?.works?.ready(0)==true)return
         if(phase=="cross"){pending=true;return}
         bridge=false
         boards=0f
@@ -110,7 +112,7 @@ internal class Mill {
         }
         if(!bridge&&t-lastTrace>.36f){boards=0f;stroke=0}
     }
-    val stock get()=1+2*delivered-cups
+    val stock get()=river?.hopper ?: 1+2*delivered-cups
     fun push(n:Float){if(stock>0)power=min(4.7f,power+n)}
     private fun arrive(s:String){phase=s;wait=0f}
     private fun go(a:Float,b:Float,dt:Float):Boolean{
@@ -126,10 +128,19 @@ internal class Mill {
         return d<=step+.001f
     }
     fun tick(dt:Float){
+        if(day?.ended==true)return
+        if(day!=null&&t<Morning.CLOSE&&t+dt>Morning.CLOSE){
+            val part=Morning.CLOSE-t
+            step(part)
+            if(!day.ended)step(dt-part)
+        }else step(dt)
+    }
+    private fun step(dt:Float){
         t+=dt;wait+=dt
         palm=max(0f,palm-dt);manual=max(0f,manual-dt)
         if(stock>0){
-            val turn=min(dt*(.36f+power),(1f-fill)*9f)
+            val base=if(day?.job==Work.MILL||river?.works?.ready(1)==true).72f else .36f
+            val turn=min(dt*(base+power),(1f-fill)*9f)
             angle+=turn
             power*=exp(-dt*2)
             fill+=turn/9f
@@ -143,6 +154,7 @@ internal class Mill {
         if(bridge)boards=min(9f,boards+dt*16)
         val s=dir.toFloat()
         y=.37f
+        if(day!=null&&phase=="wait"&&t>=17f)arrive("bank")
         when(phase){
             "approach"->if(go(-5.65f*s,10f,dt))arrive("wait")
             "wait"->{
@@ -151,7 +163,7 @@ internal class Mill {
                 if(test>.45f){test=0f;arrive("cross")}
                 else if(wait>8&&!bridge&&palm+manual==0f)arrive("bank")
             }
-            "cross"->if(!bridge&&palm+manual<=0)arrive("rescue") else if(go(5.65f*s,10f,dt)){
+            "cross"->if(!bridge&&palm+manual<=0)arrive("rescue") else if(go(5.65f*s,10f,if(river?.works?.ready(0)==true)dt*1.5f else dt)){
                 arrive("end")
                 if(pending)remove()
             }
@@ -171,5 +183,6 @@ internal class Mill {
             }
             "rest"->if(wait>2){dir=-dir;arrive("approach")}
         }
+        day?.tick(this,dt)
     }
 }

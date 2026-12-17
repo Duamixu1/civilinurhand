@@ -1,6 +1,7 @@
 import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 import {strict as check} from 'node:assert'
+import {LakeDay,LakeClock} from './lake-story.mjs'
 import {Mill} from './play.js'
 import fs from 'node:fs'
 fs.mkdirSync('proof',{recursive:true})
@@ -9,6 +10,51 @@ const locations=regions.flatMap(a=>a.sites)
 check.equal(regions.length,8)
 check.equal(locations.length,58)
 check.deepEqual(locations.filter(p=>p.length===4).map(p=>p[3]).sort(),[0,1,2,3,4,5,6,7])
+for(const [delivery,family] of [[13,0],[36,1],[62,-1]]){
+  check.equal(new LakeDay(1,undefined,delivery).at(150).family,family)
+}
+let day=new LakeDay()
+check.equal(day.at(16).last.shop,1)
+check.equal(day.at(35).stock[0],0)
+check.equal(day.at(36).stock[0],4)
+check.deepEqual(day.at(150).purse,[9,4,6])
+check.equal(day.tomorrow().at(8).last.shop,2)
+for(let i=0;i<16;i++){
+  for(let s=0;s<180;s++){
+    const r=day.at(s)
+    check(r.stock.every(n=>n>=0))
+    const sum=a=>a.reduce((x,y)=>x+y,0)
+    check.equal(sum(r.stock)+sum(r.sold),sum(day.opening)+(r.delivered?8:sum(r.early)))
+  }
+  if(i<4)check.equal(day.at(150).family,[1,0,-1,2][i])
+  day=day.tomorrow()
+}
+const ledger=new LakeClock()
+const early=ledger.tick(19,0)
+ledger.seek(3,true)
+for(let i=0;i<20;i++)check.equal(ledger.tick(1,3).purse[1],4)
+ledger.seek(1,true)
+check.match(ledger.tick(1,1).line,/米糕/)
+ledger.seek(0)
+check.deepEqual(ledger.tick(0,0),early)
+check.equal(ledger.tick(161,0).stock[2],1)
+const mem=new LakeClock()
+mem.tick(-.4,0)
+check.equal(mem.live,0)
+mem.tick(179,0);mem.tick(140,0)
+check.equal(mem.frame.tea,1)
+const real=mem.frame
+mem.seek(3);mem.seek(1,true);mem.seek(3);mem.tick(15,3)
+check.equal(mem.frame.tea,0)
+const resumed=new LakeClock()
+check.deepEqual(resumed.restore(mem.snapshot(3,4)),{mode:3,stop:4})
+check.deepEqual(resumed.tick(0,3),mem.frame)
+check.throws(()=>resumed.restore('L1|0|bad|0|-1|0|'))
+resumed.seek(0)
+check.deepEqual(resumed.tick(0,0),real)
+let learned=new LakeDay()
+for(let i=0;i<5;i++)learned=learned.tomorrow()
+check.deepEqual(learned.at(0).early,[0,1,0])
 const g=new Mill()
 function until(cond){for(let n=0;n<2000;n++){if(cond())return;g.tick(.035)}throw Error(g.phase)}
 until(()=>g.phase==='wait');g.palm=true;until(()=>g.phase==='cross')
@@ -61,7 +107,7 @@ try{
   const page=await browser.newPage({viewport:{width:w,height:h}})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(new URL('./河湾磨坊.html',import.meta.url).href)
+  await page.goto(new URL('./河湾磨坊.html#lake',import.meta.url).href)
   await page.waitForSelector('#build svg',{timeout:5000,state:'attached'})
   async function snap(name){
     await page.waitForTimeout(600)
@@ -72,6 +118,22 @@ try{
     return p.data
   }
   const lake=await snap('西湖')
+  for(const label of ['晨雾','夕照','灯火','白昼','自动']){
+    await page.click('#lakeHour')
+    check.equal(await page.innerText('#lakeHour'),label)
+  }
+  for(const [title,light] of [['清波早市','晨雾'],['南埠接货','白昼'],['日暮收摊','夕照'],['酒楼夜宴','灯火'],['孤山茶叙','灯火']]){
+    await page.click('#streetTour')
+    check.equal(await page.innerText('#locale'),title)
+    if(title==='酒楼夜宴')await page.getByText(/第1日.*青嫂带孩子/).waitFor({state:'visible'})
+    check.equal(await page.innerText('#lakeHour'),light)
+    const bounds=await page.locator('#mapbar').boundingBox()
+    check(bounds.x>=0&&bounds.x+bounds.width<=w,'street tour toolbar fits')
+  }
+  await page.click('#lakeHour')
+  await page.click('#lakeHour')
+  await page.click('#lakeTools')
+  await page.click('#centerLake')
   await page.click('#showPins')
   await snap('八区')
   await page.click('#showPins')
@@ -231,7 +293,8 @@ try{
  const mobile=await browser.newPage({viewport:{width:402,height:714},isMobile:true,hasTouch:true})
  const problems=[]
  mobile.on('pageerror',e=>problems.push(e.message))
- await mobile.goto(new URL('./河湾磨坊.html',import.meta.url).href)
+ await mobile.goto(new URL('./河湾磨坊.html#lake',import.meta.url).href)
+ await mobile.tap('#lakeTools')
  await mobile.tap('#showPins')
  await mobile.waitForSelector('#pin4')
  const pt=await mobile.locator('#pin4').boundingBox()
@@ -253,6 +316,8 @@ try{
  await mobile.tap('#regions')
  await mobile.tap('#place7')
  const pin=mobile.locator('#pin7')
+ // Rebuilding district pins and positioning them happen on separate frames.
+ await pin.waitFor({state:'visible'})
  const before=await pin.boundingBox()
  const dragPin=(type,dx)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[
    {x:before.x+before.width/2+dx,y:before.y+before.height/2,id:0}

@@ -5,7 +5,7 @@ import kotlin.math.*
 internal class Harbor {
     var phase="sail"
     var travel=0f
-    private var delay=0f
+    internal var delay=0f
     var lift=0f
     var trips=0
     var next=0
@@ -17,11 +17,31 @@ internal class Harbor {
     val boost=FloatArray(2)
     var extra=0f
     var target=0
-    private var distance=0f
-    private var dir=0
+    internal var distance=0f
+    internal var dir=0
     var steps=0f
     val loaded get()=phase=="sail"||phase=="dock"
     val free get()=stock[0]==0&&stock[1]==0
+    fun untilSecondLift():Float {
+        fun travelTime(d:Float)=d-min(extra,d/2.8f)*1.8f
+        if(trips>=2)return 0f
+        if(trips==0){
+            val left=when(phase){
+                "lift"->(1-lift)*1.6f
+                "sail"->travelTime((1-travel)*8.4f)+3.6f+1.6f
+                else->3.6f-delay+1.6f
+            }
+            return left+9+3.5f+8.4f+3.6f
+        }
+        val left=when(phase){
+            "lift"->return 0f
+            "dock"->return 3.6f-delay
+            "return"->9*travel+3.5f+8.4f
+            "load"->3.5f-delay+8.4f
+            else->(1-travel)*8.4f
+        }
+        return travelTime(left)+3.6f
+    }
     val x get()=-1.4f+4.4f*travel
     val z get()=18.35f+15.65f*travel
     private val length get()=if(target==1)34f else 26f

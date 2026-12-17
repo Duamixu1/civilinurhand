@@ -1,24 +1,40 @@
+import {profile} from './runtime.ts'
+import {shops,buyer} from './shops.js'
+import {kitchen} from './kitchen.js'
+import {shopMotion,frontage} from './shop-motion.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {Hand,RotateCcw,Focus,VolumeX,Volume2,Footprints,Hammer,DoorOpen,ArrowLeft,RefreshCw,createElement} from 'lucide'
 import {models} from './art.mjs'
 import {Mill} from './play.js'
+import {Morning} from './morning.js'
+import {orderView} from './order-view.js'
+import {River,riverKey} from './river.js'
+import {actors,sceneTime} from './folk-motion.js'
+import {riverProps} from './river-art.mjs'
+import {folkView} from './folk-view.js'
+import {openBook,showEnding,updateDay,setProps,animateDay} from './morning-view.js'
 import {lakeView,destinations} from './lake-view.js'
 import {names} from './market.js'
-import {southView} from './south-view.js'
+import {southView,express} from './south-view.js'
 import {Ship,Scale,Flame,Leaf} from 'lucide'
 import {Soup,Package,HandHelping} from 'lucide'
+import {handcraft} from './handcraft.js'
+import {sites} from './works.js'
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
+const monitor=profile(canvas)
 const render=new T.WebGLRenderer({canvas,antialias:true})
 render.shadowMap.enabled=true;render.shadowMap.type=T.PCFSoftShadowMap
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(37,1,.08,440)
 const ctrl=new OrbitControls(cam,canvas)
 ctrl.enableDamping=true;ctrl.enablePan=false;ctrl.maxPolarAngle=1.52;ctrl.minPolarAngle=.09
-const m=models(),v=(...p)=>new T.Vector3(...p)
+const m=models(true),v=(...p)=>new T.Vector3(...p)
 for(const [name,part] of Object.entries(m)){
- if(name.startsWith('lake'))continue
+ if(name.startsWith('lake')||name.startsWith('kitchen'))continue
  scene.add(part);part.receiveShadow=part.castShadow=true
 }
+const dawnFog=riverProps().riverMist
+scene.add(dawnFog);dawnFog.visible=false
 const sun=new T.DirectionalLight(0xffebcb,2.35)
 sun.position.set(-32,60,26);sun.castShadow=true
 Object.assign(sun.shadow.camera,{left:-72,right:105,top:85,bottom:-93,near:1,far:180})
@@ -61,6 +77,7 @@ function animateMarket(q,t){
  m.curds.visible=q.waiting[1]>0||q.leave[1]>2.5;m.curds.position.set(55,2.94,9.58)
 }
 scene.add(person);person.add(m.porter,m.load,m.legA,m.legB)
+setProps(m,person)
 m.porter.add(m.porterEyes);m.master.add(m.masterEyes)
 for(const eyes of [m.porterEyes,m.masterEyes])eyes.position.set(0,3.35,.684)
 m.load.position.x=-.37
@@ -79,17 +96,575 @@ for(let i=0;i<4;i++)digit(-3.1,7.7+i*1.5,[3,3.6,3.4,2.5][i],.83)
 digit(.9,6.95,2.9,1)
 function icon(id,name,label=''){let e=$(id); e.replaceChildren(createElement(name),label);e.setAttribute('aria-label',label||e.title)}
 icon('sound',VolumeX);icon('home',Focus);icon('reset',RotateCcw)
-let g=new Mill(),last=performance.now(),mode='',start=0,preview=0,hold=false,busy=false,ac,enabled=false
+// Bookmarks open a scene in this document. The main entry always offers the same save.
+const entry=location.hash.slice(1)
+let front=!['lake','morning','folk'].includes(entry)
+let river=new River(),savedAt=-1,canSave=true,existing=false,resumePlace='folk'
+try{
+ const raw=localStorage.getItem(riverKey)
+ if(raw){
+   river=River.read(raw);existing=true
+   const place=JSON.parse(raw).place
+   if(typeof place==='string'&&/^(folk|mill|shop[0-5]|view[0-3]:-1|view2:[01]|view3:[0-3])$/.test(place))resumePlace=place
+ }else river.story.begin()
+}catch{canSave=false;river.story.begin()}
+function persist(){
+ if(front||!canSave||(!existing&&(overview||g.day)))return
+ if(!overview&&!g.day){
+   resumePlace=families?'folk':shop>=0?'shop'+shop:g.inside?'mill':'view'+zone+':'+spot
+ }
+ try{
+   localStorage.setItem(riverKey,river.encode(resumePlace))
+   existing=true;savedAt=Math.floor(river.g.time)
+ }catch{canSave=false}
+}
+window.addEventListener('pagehide',persist)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)persist()})
+function restartRiver(){
+ river=new River();river.story.begin();canSave=true;persist()
+}
+let g=river.g,last=performance.now(),mode='',start=0,preview=0,hold=false,busy=false,ac,enabled=false
 let zone=0
-document.querySelector('nav').insertAdjacentHTML('afterend','<div id="views" role="group" aria-label="街区"><button id="town">全镇</button><button id="river">河湾</button><button id="east">东街</button></div><div id="market" hidden></div>')
+document.querySelector('nav').insertAdjacentHTML('afterend','<div id="views" role="group" aria-label="街区"><button id="town">全镇</button><button id="river">河湾</button><button id="east">东街</button></div><button id="market" aria-expanded="false" hidden><span id="marketLabel">街账</span><span id="marketData"></span></button>')
 document.querySelector('footer').insertAdjacentHTML('beforeend','<button id="tea" title="下一车送豆浆摊"></button><button id="tofu" title="下一车送豆腐铺"></button><button id="help" title="帮摊主出餐" hidden></button>')
 const tabs=['town','river','east','south']
 let spot=-1
-let overview=true
-const lake=lakeView(m,render,visit)
+let overview=true,lakeTime=0
+let intro=false,wage=5,speed=1,endingTime=0,follow=false
+let families=null,paused=false,selected=-1
+const neighbors=actors(T,m,scene,person)
+const firstShop=document.createElement('button')
+firstShop.id='firstShop';firstShop.textContent='去煮豆浆';firstShop.hidden=true
+firstShop.style.cssText='position:fixed;left:50%;transform:translate(-50%,-100%);pointer-events:auto'
+firstShop.onclick=()=>openShop(0)
+$('families').append(firstShop)
+const aids=[...document.querySelectorAll('.riverAid')]
+const aidSites=[v(0,1,10),v(19,5,-2),v(3.6,3,36)]
+function lendAt(j,step=1){
+ if(families&&!paused&&!$('account').open&&families.assist(j,step)){tone(480);persist()}
+}
+aids.forEach((btn,j)=>btn.onclick=()=>lendAt(j))
+function drawAids(){
+ const boat=river.g.harbor;aidSites[2].set(boat.x,3,boat.z)
+ const tools=$('fairTools').getBoundingClientRect()
+ const bottom=$('fairNews').getBoundingClientRect().top-12
+ const occupied=[]
+ const gate=river.story.gate(families)
+ const next=$('firstShop')
+ next.hidden=paused||!river.story.guided||!river.story.first(families)||families.time<14.2||families.time>=25||gate>=0||river.shops.stage[0]>0||river.shops.fires>0
+ if(!next.hidden)next.style.top=(bottom-22)+'px'
+ aids.forEach((btn,j)=>{
+   const q=aidSites[j].clone().project(cam)
+   const x=(1+q.x)*innerWidth/2,anchor=(1-q.y)*innerHeight/2
+   const top=x<tools.right+40?tools.bottom+46:Math.max(52,tools.top-4)
+   const y=Math.min(bottom,Math.max(top,anchor))
+   const t=families.time
+   const quiet=river.story.guided&&river.story.first(families)&&gate!==j
+   if(gate===j&&!paused){
+     btn.hidden=false
+     const visible=Math.abs(q.z)<=1&&x>=48&&x<=innerWidth-48&&anchor>0&&anchor<innerHeight&&y>=top
+     btn.style.left=(visible?x:innerWidth/2)+'px'
+     btn.style.top=(visible?y:bottom-20)+'px'
+     return
+   }
+   btn.hidden=quiet||paused||!families.available(j)||Math.abs(q.z)>1||x<40||x>innerWidth-40||anchor<0||anchor>innerHeight||y<top||occupied.some(([a,b])=>Math.abs(a-x)<75&&Math.abs(b-y)<45)
+   if(!btn.hidden){btn.style.left=x+'px';btn.style.top=y+'px';occupied.push([x,y])}
+ })
+}
+const orderSheet=orderView(()=>families,persist)
+let previewPath=0,watching=false,project=-1,hammerAt=-Infinity,hammerSite=-1
+function showSite(i){
+ visiting=-1
+ previewPath=0
+ $('works').classList.remove('choosing')
+ watching=false
+ $('works').classList.remove('watching')
+ $('watchWork').textContent='看看这里'
+ stop();selected=-1;project=i;ctrl.enabled=i<0
+ document.body.classList.toggle('constructing',i>=0)
+ $('works').hidden=i<0
+ home()
+ if(i<0)return
+ const site=sites[i],w=river.works,n=w.stages[i],free=w.budget(families)
+ $('paths').hidden=true
+ $('undoTrial').hidden=true
+ $('improve').hidden=n!==3
+ $('improve').textContent=w.branch[i]?w.paths[i*2+w.branch[i]-1]+' · 改建':'改建'
+ $('watchWork').hidden=n!==3
+ sites.forEach((_,j)=>$('workTabs').children[j].setAttribute('aria-pressed',i===j))
+ $('workPrice').textContent='留足工钱，还能用 '+free+' 文 · '+(!n?'造价 '+site.cost+' 文':n<3?'已付清，续建免费':'已落成')
+ $('workNote').textContent=n===3?'累计 · '+w.report(i):site.benefit
+ const btn=$('placeWork')
+ btn.disabled=!n&&free<site.cost
+ btn.hidden=n===3&&i!==2
+ btn.textContent=n===3?'浆 '+w.stock[0]+' · 腐 '+w.stock[1]+' ｜ '+(w.stocking?'改卖余货':'改存余货'):
+   btn.disabled?'还差 '+(site.cost-free)+' 文':(n+1)+'/3　点地基'+site.steps[n]+(!n?' · 付 '+site.cost+' 文':'')
+}
+function choosePath(b=0){
+ const i=project,w=river.works,f=river.f,box=$('paths'),base=i*2,old=w.branch[i]
+ previewPath=b
+ $('undoTrial').hidden=true
+ $('works').classList.add('choosing')
+ home()
+ box.hidden=false;box.replaceChildren()
+ function line(s){const p=document.createElement('p');p.textContent=s;box.append(p)}
+ function button(s,click,on=false){
+   const el=document.createElement('button');el.textContent=s;el.onclick=click
+   el.setAttribute('aria-pressed',on);box.append(el)
+   return el
+ }
+ line('留足工钱可用 '+w.budget(f)+' 文 · 木料 '+w.timber+' 根　｜　改建需 '+w.costs[i]+' 文、木 3 根')
+ for(let j=1;j<=2;j++){
+   const n=base+j-1
+   const card=button((old===j?'现有 · ':'')+w.paths[n],()=>choosePath(j),b===j)
+   card.className='sample'
+   for(const s of [w.effects[n],w.estimate(n)]){
+     const row=document.createElement('small');row.textContent=s;card.append(row)
+   }
+ }
+ const need=w.need(f,i),n=base+b-1
+ line(b?(b===old?'现有 · ':'试摆 · ')+w.advice(f,n):'点一式在河湾试摆，确认前不花钱。')
+ line(need||(old?'替换原式，重新记账。':'')+'木匠四日后再接活。')
+ button('暂且不建',()=>showSite(i))
+ if(b&&b!==old&&!need)button('就建'+w.paths[n],()=>{
+   if(project===i&&w.improve(f,i,b)){
+     persist();tone(630);showSite(i)
+     $('workNote').textContent=w.paths[n]+'落成 · 可用 '+w.budget(f)+' 文，余木 '+w.timber+' 根'
+   }
+ },true)
+}
+$('undoTrial').onclick=()=>showSite(project)
+$('improve').onclick=()=>choosePath(previewPath)
+$('watchWork').onclick=()=>{
+ if(watching){showSite(project);return}
+ watching=true
+ home()
+ $('works').classList.add('watching')
+ $('watchWork').textContent='回营造'
+}
+$('worksOpen').onclick=()=>showSite(0)
+$('closeWorks').onclick=()=>showSite(-1)
+sites.forEach((_,i)=>$('workTabs').children[i].onclick=()=>showSite(i))
+// Pick the bounded work site in world space, including its flag poles.
+$('works').onclick=e=>{
+ if(e.target!==$('works')||project<0||river.works.ready(project))return
+ const ray=new T.Raycaster(),s=sites[project]
+ cam.updateMatrixWorld()
+ ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},cam)
+ const dx=[6,2.8,4][project],dz=[3.3,2.7,3.4][project]
+ if(ray.ray.intersectsBox(new T.Box3(v(s.x-dx,0,s.z-dz),v(s.x+dx,3.4,s.z+dz))))$('placeWork').click()
+}
+$('placeWork').onclick=()=>{
+ const w=river.works,now=performance.now()
+ if(now-hammerAt<300||project<0)return
+ const policy=project===2&&w.ready(2)
+ if(policy)w.stocking=!w.stocking
+ else if(!w.build(river,project))return
+ hammerSite=policy?-1:project
+ hammerAt=now;tone(w.ready(project)?640:290+70*w.stages[project])
+ persist();showSite(project)
+}
+window.addEventListener('keydown',e=>{if(project>=0&&e.key==='Escape')showSite(-1)})
+function drawWorks(day,now){
+ const w=river.works
+ sites.forEach(({x,z},i)=>{
+   for(let b=1;b<=2;b++){
+     const part=m['worksPath'+i+b]
+     part.visible=!day&&(project===i&&previewPath?previewPath:w.branch[i])===b
+     if(part.visible)part.position.set(x,0,z)
+   }
+   const mark=m['worksMark'+i]
+   mark.position.set(x,.09*Math.sin(now*.005),z)
+   mark.visible=project===i&&!w.ready(i)
+   for(let j=0;j<3;j++){
+     const part=m['works'+i+j]
+     part.visible=!day&&w.stages[i]>j
+     if(part.visible)part.position.set(x,hammerSite===i&&j===w.stages[i]-1?Math.max(0,1-(now-hammerAt)/200)**2:0,z)
+   }
+ })
+ m.worksGear.visible=!day&&w.stages[1]>=2
+ m.worksGear.position.set(8.48,2.32,2.1)
+ m.worksGear.rotation.z=w.ready(1)?-river.g.angle:0
+ if(!day&&w.ready(1))m.wheel.rotation.z=river.g.angle*.33
+ for(const i of [0,1]){
+   const jar=m['worksStock'+i],tray=m['worksCurd'+i]
+   jar.visible=!day&&i<w.stock[0]
+   tray.visible=!day&&i>=2-w.stock[1]
+   jar.position.set(sites[2].x+(i?1.32:-1.32),0,sites[2].z)
+   tray.position.copy(jar.position)
+ }
+ const chips=m.worksChips,u=(now-hammerAt-145)/340
+ chips.visible=hammerSite>=0&&u>=0&&u<1&&!day
+ if(chips.visible){
+   const site=sites[hammerSite]
+   chips.position.set(site.x,(hammerSite?1.52:0)*(w.stages[hammerSite]-1)+.42+3*u*(1-u),site.z)
+   chips.scale.set(1+u*1.4,1-u,1+u)
+ }
+ if(!families){
+   m.worksSilk.visible=m.worksSteamer.visible=false
+   m.worksLoom.visible=m.worksBobbin.visible=!day&&river.neighbors.loomDay>0
+   m.worksLoom.position.set(28.6,0,3.75);m.worksBobbin.position.set(28.6,2.34,3.75)
+ }
+ const p=river.g,show=!!families&&w.ready(0)
+ const stride=p.phase==='rest'||p.phase==='wait'?0:Math.sin(p.steps)
+ // Keep to the far side of the deck, away from the hired bean carrier.
+ const z=p.z-.87*Math.max(0,Math.min(1,(12-Math.abs(p.x))/6))
+ const y=p.y+.11*Math.abs(stride)
+ const wave=w.usage[0]===1&&p.phase==='rest'&&p.dir===1?Math.min(1,p.wait*4,(2-p.wait)*3):0
+ const yaw=p.yaw*(1-wave)
+ for(let j=0;j<3;j++){
+   const steam=m['worksSteam'+j],age=p.time-w.firstCup,u=age*.6-j*.37
+   steam.visible=!day&&w.firstCup>=0&&u>0&&u<1
+   if(steam.visible){
+     steam.position.set(18.1+.34*Math.sin(6*u+j),3.2+2*u,-.4)
+     steam.scale.setScalar(1.5*Math.sin(Math.PI*u))
+   }
+ }
+ for(const name of ['worksRunner','worksBeans','worksFoot0','worksFoot1','worksHand']){
+   const part=m[name],foot=name.startsWith('worksFoot')
+   part.visible=show&&(name!=='worksBeans'||p.dir===1&&p.phase!=='rest')
+   if(!part.visible)continue
+   if(name==='worksHand'){
+     part.position.set(p.x+.41*Math.cos(yaw),y+1.47,z-.41*Math.sin(yaw))
+     part.rotation.set(0,yaw,wave*(2.18+.42*Math.sin(p.wait*13)),'YXZ')
+     continue
+   }
+   part.position.set(p.x,y+(foot ? .75 : 0),z)
+   part.rotation.set(foot?(name.endsWith('0') ? .65 : -.65)*stride:0,yaw,0,'YXZ')
+ }
+}
+let visiting=-1
+const fairUI=folkView(()=>families,focusPerson,persist,i=>{visiting=i;selected=i;home()})
+$('skipDawn').onclick=()=>{
+ if(river.f.day===1&&river.f.time<2.7&&!river.story.bridge)river.story.started=false
+ river.story.guided=false;persist()
+}
+function foldStreet(menu=''){
+ const group=$('families')
+ for(const id of ['showPeople','showTrade']){
+   const active=id===menu
+   group.classList.toggle(id,active)
+   $(id).setAttribute('aria-expanded',String(active))
+ }
+ $('tradeTools').hidden=menu!=='showTrade'
+ $('portraits').hidden=menu!=='showPeople'
+}
+for(const id of ['showPeople','showTrade']){
+ $(id).onclick=()=>foldStreet($(id).getAttribute('aria-expanded')==='true'?'':id)
+}
+$('families').addEventListener('click',e=>{
+ if(e.target.closest('#tradeTools button,#audit,#journalOpen,#portraits button'))foldStreet()
+})
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&families&&!document.querySelector('dialog[open]'))foldStreet()
+})
+function focusPerson(i){
+ foldStreet()
+ if(i>=0&&i!==selected&&river.story.visits[i]>=2){
+   river.story.meet=i+1;river.story.when=river.f.time
+ }
+ visiting=-1
+ selected=i===selected?-1:i;home()
+}
+function openTown(){
+ foldStreet()
+ visiting=-1
+ stop()
+ families=river.f;g=new Mill()
+ overview=intro=follow=paused=false;spot=selected=-1;zone=0;speed=1
+ document.body.classList.remove('chapter','intro','final')
+ document.body.classList.add('folk')
+ for(const name in m)if(name.startsWith('day'))m[name].visible=false
+ lake.show(false);neighbors.visible(true);ctrl.enabled=true
+ $('leaveFolk').textContent=fromBay?(river.g.inside?'回磨坊':'回河湾'):'回西湖'
+ persist()
+ updateUI();home();last=performance.now()
+}
+let fromBay=null
+document.querySelector('footer').insertAdjacentHTML('beforeend','<button id="enterShop" class="free-only">进店</button><button id="bayLife" class="free-only">四家生计</button>')
+let shop=-1,shopMessage='',showUntil=0
+let roomView
+const kitchenProxy={get cam(){return roomView?.cam},set aim(value){if(roomView)roomView.aim=value}}
+const grip=handcraft(m,canvas,cam,kitchenProxy,()=>{
+ const blocked=overview||intro||document.hidden||!!document.querySelector('dialog[open]')
+ const scope=blocked?'':shop===0||shop===1?'cook':!families||watching?'':project>=0?'site':selected<0&&visiting<0?'street':''
+ return {scope,r:river,shop,i:project,b:previewPath}
+},(id,target)=>{
+ const f=river.f,w=river.works,i=project
+ if(id.startsWith('Basket')){
+   if(target&&!river.shops.space(shop))return '船货已满，篮子放回灶前'
+   shopAct(target===1)
+   return ''
+ }
+ if(id.startsWith('Letter')){
+   if(!river.deal.act(f,id.endsWith('0')?'浆单':'腐单'))return '商帖已收，明早再来'
+ }else if(i<0){
+   showSite(target)
+   return w.ready(target)?'小样放到原址试摆，木料送到再改建':'木料拖到红旗，一步一步建'
+ }else if(id.startsWith('Model')){
+   const b=Number(id.at(-1)),n=i*2+b-1
+   if(w.branch[i]===b){showSite(i);return '已恢复原貌'}
+   previewPath=b
+   $('workNote').textContent='试摆 · '+w.paths[n]+'　'+w.effects[n]
+   $('improve').textContent='比较两式'
+   $('placeWork').hidden=true
+   $('undoTrial').hidden=false
+   return w.need(f,i)||'把木料送到原址确认 · '+w.costs[i]+'文、木3根'
+ }else if(!w.ready(i)){
+   if(!w.build(river,i))return '留足工钱，还差 '+(sites[i].cost-w.budget(f))+' 文'
+   hammerSite=i;hammerAt=performance.now();persist();tone(490);showSite(i)
+   return w.ready(i)?f.notice:sites[i].steps[w.stages[i]-1]+'完成 · 再送一捆木料'
+ }else{
+   if(!previewPath)return '先把小样放到原址试摆'
+   if(!w.improve(f,i,previewPath))return w.need(f,i)||'已经是这一式'
+   showSite(i)
+ }
+ persist();tone(640);return f.notice
+})
+function openShop(i){
+ if(families)detachTown()
+ stop();shop=i;overview=false;lake.show(false);g=river.g;g.inside=false
+ zone=i<2?2:3;spot=i<2?i:i-2;showUntil=0
+ document.body.classList.add('shopping');$('shopOverlay').hidden=false
+ updateUI();home();ctrl.enabled=i>=2
+ $('shopOverlay').classList.add('tofu')
+ $('shopOverlay').classList.remove('reading','switching')
+ if(i<2){roomView??=kitchen(m);roomView.reset();roomView.fit()}
+ for(const [j,b] of [...$('shopNav').children].entries())b.classList.toggle('active',j===i+1)
+ syncShop();persist()
+}
+for(const [i,name] of shops.entries()){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>openShop(i);$('shopNav').append(b)
+}
+$('goShops').onclick=()=>openShop(river.shops.stage[1]?1:0)
+$('enterShop').onclick=()=>openShop(zone===2?Math.max(0,spot):spot<0?3:spot+2)
+$('shopBack').onclick=()=>{
+ shop=-1;document.body.classList.remove('shopping');$('shopOverlay').hidden=true
+ fromBay=null;openTown()
+}
+$('shopRate').onclick=()=>{speed=speed===4?1:speed*2;syncShop()}
+for(const [id,key,other] of [['tofuBook','reading','switching'],['tofuStreet','switching','reading']]){
+ $(id).onclick=()=>{
+   const panel=$('shopOverlay').classList
+   panel.remove(other);panel.toggle(key)
+   syncShop()
+ }
+}
+function syncShop(){
+ const {shops:s,f}=river,h=g.harbor,i=shop
+ let title,hint,act,alt=''
+ if(i<2){
+   title=s.ready(i)?'提篮交给桂婆，或递给船夫':s.block(f,i)||s.hint(f,i)
+   if(s.ready(i)&&river.deal.accepts(f,i))title='这篮交给桂婆装单，还缺 '+(river.deal.qty-river.deal.held)+' 份'
+   if(river.deal.item===i&&!s.stage[i]&&!river.deal.loading)title=river.deal.result?'商帖已结，回河湾看「今日」':'货已齐，回河湾看船期'
+   hint=['余柴 '+(3-s.fires)+' 份　余豆 '+f.beans+' 担　公账 '+f.till+' 文',
+     '桂婆代办　'+s.destination(f,i),buyer[i]+'收货　'+(s.space(i)?'售出约 '+s.price(i)+' 文':'船舱已满'),
+     '候船 '+s.dock[i]+'　到店 '+s.counter[i]+'　已售 '+s.sold[i]+' 份'].join('\n')
+   act=s.action(f,i)
+   if(s.ready(i))alt=s.space(i)?'送'+buyer[i]+' · 售出约'+s.price(i)+'文':'船货已满'
+ }else{
+   title=i===2?(h.phase==='dock'?'船靠岸了，搭把手卸货。':'碰船摇橹，送货去南埠。'):
+     i===3?'先送'+(h.next?'鱼':'茶')+'，点摊主换一篓。':
+     h.serve[i-4]?(i===4?'鱼上桌了，趁热吃！':'泡沫满盏，好茶。'):
+     h.waiting[i-4]?(i===4?'点掌柜，给灶火扇扇风。':'点掌柜，帮客人点茶。'):(i===4?'等鱼下锅，点掌柜催船。':'茶叶还在路上，点掌柜催船。')
+   hint=s.report+'\n'+s.next+'\n等船 '+s.dock[0]+' 浆 '+s.dock[1]+' 腐 · 到店 '+s.counter[0]+' 浆 '+s.counter[1]+' 腐\n'+(s.last||'卸货后随茶饭售出')
+   act=i===2?(h.phase==='dock'?'卸货':'摇橹'):i===3?'先送'+(h.next?'鱼':'茶'):h.waiting[i-4]?(i===4?'扇火':'点茶'):'催送'+(i===4?'鲜鱼':'茶叶')
+   if(i===3)alt=s.auto?'暂停送余货':'自动送余货去南埠'
+ }
+ if(performance.now()<showUntil)title=shopMessage
+ for(const [id,str] of Object.entries({shopTitle:title,shopHint:hint,shopAct:act,shopAlt:alt,shopRate:speed+'×'})){
+   if($(id).textContent!==str)$(id).textContent=str
+ }
+ {
+   for(const [id,key] of [['tofuBook','reading'],['tofuStreet','switching']]){
+     $(id).setAttribute('aria-expanded',String($('shopOverlay').classList.contains(key)))
+   }
+ }
+ $('shopAlt').hidden=!alt
+}
+function shopAct(second){
+ const {shops:s,f}=river,h=g.harbor,i=shop
+ showUntil=0
+ if(i<2){
+   const done=s.ready(i),route=done?s.destination(f,i):'',ok=s.act(river,i,second)
+   if(!ok||done){
+     shopMessage=ok?f.notice:second?'等上一批卖完再装船':s.block(f,i)||'留足工钱后不够买豆，等下一担吧'
+     if(done&&ok){
+       roomView.delivered(second?1:0)
+       shopMessage=second?'船夫「这篮捎去'+buyer[i]+'，卖了再结钱。」':'桂婆「'+(route==='留给街坊吃'?(i?'正好，今晚添道菜。':'趁热，给街坊端去。'):route+'，我这就去。')+'」'
+       $('shopOverlay').classList.remove('reading')
+     }
+     showUntil=performance.now()+3000
+   }
+ }else if(i===2)h.boat()
+ else if(i===3){if(second)s.auto=!s.auto;else h.prefer(1-h.next)}
+ else h.help(i-4)
+ persist();syncShop()
+}
+$('shopAct').onclick=()=>shopAct(false)
+$('shopAlt').onclick=()=>shopAct(true)
+$('bayLife').onclick=()=>{
+ if(busy||families||g.day)return
+ fromBay={zone,spot}
+ $('leaveFolk').textContent=g.inside?'回磨坊':'回河湾'
+ openTown()
+}
+$('openFolk').onclick=$('lakeTown').onclick=()=>{fromBay=null;openTown()}
+$('folkLake').onclick=()=>{fromBay=null;leaveTown()}
+import {today,horizon} from './today.js'
+const dayBook=$('dayBook')
+$('dayClose').onclick=()=>dayBook.close()
+$('dayOpen').onclick=()=>{
+ foldStreet()
+ const q=today(river),j=river.journey
+ $('dayStamp').textContent='第 '+river.f.day+' 日'
+ $('dayName').textContent=q.title
+ $('dayGoal').textContent=horizon(river)
+ $('dayLine').textContent=q.line
+ $('dayCost').textContent=q.effect
+ const log=[...j.notes.split('\n').filter(Boolean).slice(0,2).map(line=>'今日　'+line)]
+ if(j.yesterday)log.push('昨日　'+j.yesterday.split('\n')[0])
+ $('dayLog').hidden=!log.length
+ $('dayLog').textContent=log.join('\n')
+ $('dayGo').textContent=q.label
+ dayBook.showModal()
+}
+$('dayGo').onclick=()=>{
+ const q=today(river)
+ dayBook.close()
+ switch(q.to){
+   case 'watch':focusPerson(-1);paused=false;speed=1;break
+   case 'person':if(selected!==q.id)focusPerson(q.id);break
+   case 'order':$('orderBook').click();break
+   case 'shop':openShop(q.id);break
+   case 'site':showSite(q.id);break
+   case 'council':readJournal();break
+   case 'life':$('audit').click();$('accounts').lastElementChild.click();break
+   case 'home':selected=visiting=q.id;home();break
+ }
+}
+const journal=$('journal')
+function readJournal(){
+ const f=river.f,j=river.journey,marks=j.marks(river),done=marks.filter(Boolean).length
+ journal.replaceChildren()
+ function line(text,tag='p'){
+   const el=document.createElement(tag);el.textContent=text;journal.append(el);return el
+ }
+ function action(label,fn){
+   line(label,'button').onclick=()=>{journal.close();fn?.()}
+ }
+ line('河湾志 · 从渡口到市镇　'+done+'/3','h2')
+ for(const [i,p] of f.people.entries()){
+   if(river.story.visits[i])line(p.name+'记得你帮忙 '+river.story.visits[i]+' 回 · '+river.story.wish(i))
+ }
+ const tasks=[j.hint(f),river.deal.open?'备好货，赶在约定前送到':f.time*180/32>=95||river.deal.result?'明早接一单，按时送到':'接一笔订单，按时送到','去营造，选一处工地落建三次']
+ marks.forEach((s,i)=>line(s?'朱记　'+s:'○　'+tasks[i]))
+ if(done<3){
+   if(!marks[0])action('去帮忙',()=>{focusPerson(-1);paused=false;speed=1})
+   if(!marks[1])action('看订单',()=>$('orderBook').click())
+   if(!marks[2])action('去营造',()=>$('worksOpen').click())
+ }else{
+   const free=river.works.budget(f)
+   line('街坊合议 · '+j.status(f.day))
+   line(j.report(0)+'　'+j.report(1))
+   line((j.last?j.last+'。':'')+'历次船赏 '+j.trade*5+' 文，饭贴 '+j.care*4+' 文。')
+   if(!j.plan||f.day>=j.start+4){
+     line('预留工钱后可拨 '+free+' 文。两案各费 12 文，选定后明起四日不可改。'+(free<12?'还缺 '+(12-free)+' 文。':''))
+     line('快船行　每准时交一单加收 5 文，三单回本。两单开栈，四单后每班多收 2 文。')
+     line('街坊会　每日饭前给手头最紧的街坊 4 文。两次开棚，四次后每班缺粮添饭，粮足替街坊付 2 文。')
+     if(free>=12)for(const [i,name] of ['快船行','街坊会'].entries())action('办'+name,()=>{j.choose(river,i+1);persist();readJournal()})
+   }else{
+     line(j.plan===1?'准时交一单加收 5 文。':'每日饭前给手头最紧的街坊 4 文。')
+     line('桥东两次开张，四次成铺。短工每班 2 文，第三班起 3 文。')
+     action('看订单',()=>$('orderBook').click())
+   }
+ }
+ action('收起')
+ journal.showModal()
+}
+$('journalOpen').onclick=readJournal
+function detachTown(){
+ persist();visiting=-1;$('account').close();neighbors.visible(false)
+ m.dayPunt.visible=m.dayPatch.visible=false
+ document.body.classList.remove('folk');families=null
+ g=river.g;selected=-1;speed=1;paused=false
+}
+function leaveTown(){
+ detachTown()
+ if(fromBay){
+   zone=fromBay.zone;spot=fromBay.spot
+   fromBay=null
+   $('leaveFolk').textContent='回西湖'
+   stop();updateUI();home()
+ }else{g.inside=false;chapter(false)}
+}
+$('leaveFolk').onclick=leaveTown
+$('workshop').onclick=()=>{
+ fromBay={zone:1,spot:-1};river.g.inside=true
+ leaveTown()
+}
+$('newTown').onclick=()=>{
+ if($('newTown').textContent==='重开小镇'){$('newTown').textContent='确认重开？';return}
+ $('account').close();restartRiver();openTown()
+}
+$('fairSpeed').onclick=()=>{speed=speed===8?1:speed*2}
+$('audit').addEventListener('click',()=>{
+ persist()
+ $('accountsTitle').textContent=canSave?'河湾账房':'无法存档'
+})
+$('freeze').onclick=()=>{paused=!paused;persist()}
+$('raisePay').onclick=()=>{families.toggle();persist()}
+$('townView').onclick=()=>focusPerson(-1)
+const lake=lakeView(m,render,visit,dt=>{
+ if(front||!existing)return null
+ if(dt&&!paused)river.play(dt)
+ if(savedAt!==Math.floor(river.g.time))persist()
+ return river.f
+})
+for(const id of ['tea','tofu','help'])$(id).classList.add('free-only')
+document.querySelector('footer').insertAdjacentHTML('beforeend','<button id="follow" hidden>跟去南埠</button><button id="southWork" hidden>摇橹</button>')
+function chapter(on){
+ if(busy)return
+ stop()
+ if(on){
+   g=new Mill(new Morning(wage))
+ }else{
+   g=river.g
+   for(const name in m)if(name.startsWith('day'))m[name].visible=false
+ }
+ overview=!on;intro=on;zone=1;spot=-1;follow=false;endingTime=0
+ speed=1;$('speed').textContent='1×'
+ document.body.classList.toggle('chapter',on)
+ document.body.classList.toggle('intro',on)
+ document.body.classList.remove('final')
+ $('follow').hidden=$('southWork').hidden=true
+ $('restartTitle').textContent=on?'早市再来一次？':'重新开局？'
+ $('restart').querySelector('p').textContent=on?'本次收入将清空，回到开市前。':'本局的桥、送货和出餐进度都会清空。'
+ lake.show(overview);ctrl.enabled=false;updateUI();home()
+}
+$('chapterStart').onclick=$('replay').onclick=()=>chapter(true)
+$('freePlay').onclick=$('exitDay').onclick=()=>chapter(false)
+$('wage').onclick=()=>{
+ wage=wage===5?9:5
+ $('quote').textContent=wage===5?'平日 · 5 文　⇄':'赶工 · 9 文　⇄'
+ chapter(true)
+}
+$('begin').onclick=()=>{
+ intro=false;document.body.classList.remove('intro');ctrl.enabled=true
+ last=performance.now();home();tone(415)
+}
+$('wallet').onclick=()=>{stop();openBook(g)}
+$('resume').onclick=()=>$('book').close()
+$('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;$('speed').textContent=speed+'×'}
+$('follow').onclick=$('tag').onclick=()=>{
+ if(!g.day||busy)return
+ stop();g.inside=false;follow=true
+ zone=g.day.atDock||g.day.onRoad?3:1;spot=-1;updateUI();home()
+}
+$('southWork').onclick=()=>{g.harbor.boat();tone(290)}
 function visit(i){
  if(busy)return
- beginChange()
+ persist();beginChange()
  setTimeout(()=>{
    overview=i<0
    g.inside=i===1
@@ -104,8 +679,15 @@ document.querySelector('nav').prepend($('backLake'))
 $('backLake').onclick=()=>visit(-1)
 $('views').insertAdjacentHTML('beforeend','<button id="south">南埠</button>')
 document.querySelector('footer').insertAdjacentHTML('beforeend','<button id="boat" title="摇橹，靠岸后托起两篓货"></button><button id="fair" title="换一筐先送"></button><button id="inn" title="酒楼扇火，没到货就先送鱼"></button><button id="cha" title="茶馆点茶，没到货就先送茶"></button>')
+$('market').onclick=()=>{
+ const open=$('market').getAttribute('aria-expanded')==='true'
+ $('market').setAttribute('aria-expanded',String(!open))
+ $('marketLabel').textContent=open?'街账':'收起'
+}
 const points=['boat','fair','inn','cha']
+for(const id of points)$(id).classList.add('free-only')
 function southAct(i){
+ if(shop>=2&&i!==shop-2){openShop(i+2);return}
  const h=g.harbor
  if(i===0)h.boat()
  else if(i===1)h.prefer(1-h.next)
@@ -130,18 +712,66 @@ $('sound').onclick=()=>{
  ac??=new AudioContext();ac.resume();enabled=!enabled
  $('sound').title=enabled?'关闭声音':'开启声音';icon('sound',enabled?Volume2:VolumeX);tone(560,.45)
 }
+let autoFrame=true
+ctrl.addEventListener('start',()=>{if(families&&selected>=0)autoFrame=false})
 function home(){
+ if(cam.view?.enabled)cam.clearViewOffset()
+ autoFrame=true
  const a=innerWidth/innerHeight
  cam.aspect=a;cam.updateProjectionMatrix()
+ if(families){
+   const close=selected>=0
+   const d=close?Math.max(20,13/a):Math.max(74,66/a)
+   cam.fov=40;cam.far=480;cam.updateProjectionMatrix()
+   ctrl.enableRotate=ctrl.enableZoom=true;ctrl.minDistance=8;ctrl.maxDistance=200
+   if(project>=0){
+     const {x,z}=sites[project]
+     const crossing=watching&&project===0
+     if($('works').classList.contains('choosing')){
+       const side=matchMedia('(orientation:landscape) and (min-width:800px), (orientation:landscape) and (max-height:520px)').matches
+       const panel=$('works').querySelector('section').getBoundingClientRect()
+       cam.setViewOffset(innerWidth,innerHeight,side?-panel.right/2:0,side?0:-innerHeight*.18,innerWidth,innerHeight)
+     }
+     ctrl.target.set(crossing?7:x+(project===0&&a<.9?3.3:0),1.5,crossing?8:z)
+     cam.position.copy(ctrl.target).addScaledVector(v(-.28,.68,.68),crossing?Math.max(31,39/a):Math.max(31,(project===0?30:21)/a))
+     ctrl.update();return
+   }
+   if(visiting>=0){
+     ctrl.target.set(frontage[visiting],1.45,26.55)
+     cam.position.copy(ctrl.target).addScaledVector(v(-.12,.48,.85),Math.max(17,11/a))
+     ctrl.update();return
+   }
+   ctrl.target.set(10,0,18)
+   if(close)ctrl.target.copy(neighbors.cast[selected].position).add(v(0,1.6,0))
+   cam.position.copy(ctrl.target).addScaledVector(close?v(-.29,.51,.81):v(-.15,.802,.58),d)
+   ctrl.update()
+   return
+ }
+ if(g.day&&(intro||g.day.ended||follow)){
+   const portrait=innerWidth<=740&&!(innerHeight<=560&&innerWidth>=570)
+   const end=g.day.ended
+   const d=follow?Math.max(19,14/a):intro?(portrait?28:24):(portrait?42:37)
+   cam.fov=38;cam.updateProjectionMatrix()
+   ctrl.minDistance=9;ctrl.maxDistance=160;ctrl.enableRotate=ctrl.enableZoom=follow
+   ctrl.target.copy(follow?v(g.x,2,g.z):intro?v(-20,2,7):v(-3,1,19))
+   cam.position.copy(ctrl.target).addScaledVector(follow?v(-.36,.55,.754):end?v(.38,.54,.748):v(.805,.375,.46),d)
+   ctrl.update()
+   if(!follow){
+     const offset=v(portrait?0:-d*a*.136,portrait?-d*.137:0,0).applyQuaternion(cam.quaternion)
+     ctrl.target.add(offset);cam.position.add(offset);ctrl.update()
+   }
+   return
+ }
  const south=zone===3&&spot>=0
  const stall=zone===2&&spot>=0
- const d=g.inside?10:stall?Math.max(32,26/a):zone===0?Math.max(148,189/a):zone===1?Math.max(97,123/a):zone===2?Math.max(82,77/a):south?Math.max(spot===2?63:47,53/a):Math.max(90,188/a)
+ const d=g.inside?10:g.day&&zone===1?Math.max(58,69/a):stall?Math.max(32,26/a):zone===0?Math.max(148,189/a):zone===1?Math.max(97,123/a):zone===2?Math.max(82,77/a):south?Math.max(spot===2?63:47,53/a):Math.max(90,188/a)
  cam.far=Math.max(440,1.75*d+130)
  cam.fov=g.inside?Math.min(86,Math.max(38,43/a)):37;cam.updateProjectionMatrix()
  ctrl.enableRotate=ctrl.enableZoom=!g.inside
  const places=[[2,0,30],[14,1,35],[41,4,37],[-19,2,37]]
  ctrl.target.set(...(g.inside?[18.88,2.42,-2.1]:zone===0?[18,.6,18]:zone===2?[49,1.5,4]:zone===3?(south?places[spot]:[16,1,34]):[0,.3,0]))
  if(stall)ctrl.target.set(...(spot?[55,3.7,8.8]:[44,3,-3.5]))
+ if(g.day&&zone===1&&!g.inside)ctrl.target.set(0,1,6)
  ctrl.minDistance=g.inside?4:stall?16:28;ctrl.maxDistance=g.inside?Math.max(9,d):Math.max(d*1.75,130)
  cam.position.copy(ctrl.target).addScaledVector(g.inside?v(.03,.38,.924):zone===2?v(-.13,.546,.828):zone===3?(spot===0?v(.19,.79,.583):v(-.125,.54,.83)):v(-.14,.62,.773),d)
  ctrl.update()
@@ -156,13 +786,20 @@ function updateUI(){
  document.body.classList.toggle('east',east||south)
  document.body.classList.toggle('south',south)
  for(const id of ['market','tea','tofu'])$(id).hidden=!east
+ $('enterShop').hidden=overview||!!g.day||!!families||zone<2||shop>=0
+ $('bayLife').hidden=overview||!!g.day||!!families||zone>1
  $('market').hidden=!east&&!south
+ if($('market').dataset.zone!==String(zone)){
+   $('market').dataset.zone=String(zone)
+   $('market').setAttribute('aria-expanded','false')
+   $('marketLabel').textContent='街账'
+ }
  for(const id of points)$(id).hidden=!south
  if(!east)$('help').hidden=true
  document.querySelector('h1').textContent=overview?'西湖春晓':(east||south)&&spot>=0?destinations[(east?2:4)+spot][0]:east?'东街早市':south?'南埠水市':'河湾磨坊'
  icon('palm',g.inside?RefreshCw:Hand,g.inside?'推磨':'借手')
  icon('build',g.bridge?Hammer:Footprints,g.bridge?'拆桥':'铺桥')
- $('build').hidden=g.inside||east||south;$('palm').hidden=east||south||g.bridge&&!g.inside
+ $('build').hidden=(!g.day&&river.works.ready(0))||g.inside||east||south;$('palm').hidden=east||south||g.bridge&&!g.inside
  $('enter').hidden=east||south
  icon('enter',g.inside?ArrowLeft:DoorOpen,g.inside?'回河湾':'进磨坊')
  icon('action',g.inside?RefreshCw:DoorOpen)
@@ -182,20 +819,24 @@ function finishChange(){
 }
 function enter(){
  if(busy)return
+ if(g.day){follow=false;zone=1;spot=-1}
  beginChange();tone(523,.4)
  setTimeout(()=>{g.inside=!g.inside;updateUI();home();finishChange()},245)
 }
 function bridge(){g.bridge?g.remove():g.lay();tone(320);updateUI()}
-let owner=null,stallTap=null
+let owner=null,stallTap=null,aidDrag=null
 function stop(){
+ grip.cancel()
  g.palm=false;hold=false;mode='';preview=0;ctrl.enabled=!overview&&!busy
- owner=null;stallTap=null
+ owner=null;stallTap=null;aidDrag=null
 }
-$('build').onclick=bridge;$('enter').onclick=enter;$('home').onclick=()=>{spot=-1;updateUI();home()}
-$('reset').onclick=()=>{stop();$('restart').showModal()}
+$('build').onclick=bridge;$('enter').onclick=enter;$('home').onclick=()=>{follow=false;if(g.day)zone=1;spot=-1;updateUI();home()}
+$('reset').onclick=()=>{stop();if(!g.day)$('restart').querySelector('p').textContent='将同时清空河湾四家的积蓄、生产、桥梁和商铺进度。西湖街坊不受影响。';$('restart').showModal()}
 $('keep').onclick=()=>$('restart').close()
 $('again').onclick=()=>{
- $('restart').close();g=new Mill();spot=-1;stop();updateUI();home()
+ $('restart').close()
+ if(g.day){chapter(true);return}
+ restartRiver();g=river.g;spot=-1;stop();updateUI();home()
 }
 function lend(e){
  if(busy||owner!=null||!e.isPrimary||e.button!==0)return
@@ -230,12 +871,50 @@ function point(e){
  return pointer.ray.intersectPlane(new T.Plane(v(0,1,0),g.inside?-2.8:-.39),v())||v(100,0,0)
 }
 canvas.addEventListener('pointerdown',e=>{
+ if(shop>=0&&shop<2){
+   const n=river.shops.stage[shop]
+   if(e.isPrimary&&!river.shops.ready(shop)&&roomView.hit(e,n))shopAct(false)
+   return
+ }
+ if(families){
+   if(!e.isPrimary)return
+   const ground=point(e)
+   if(visiting>=0&&(river.life.canTeach(families,visiting)||river.life.canJoin(families,visiting))){
+     const kid=m['prosperJunior'+visiting]
+     const cart=m['prosperCart'+visiting]
+     if(kid.visible&&pointer.intersectObjects(cart.visible?[kid,cart]:[kid]).length){
+       stallTap={x:e.clientX,y:e.clientY,id:e.pointerId,time:e.timeStamp,student:visiting}
+       return
+     }
+   }
+   const hit=pointer.intersectObjects(neighbors.cast,true).find(h=>h.object.visible)
+   if(hit){
+     let node=hit.object
+     while(node.parent!==scene&&node.parent)node=node.parent
+     const i=neighbors.cast.indexOf(node)
+     if(i>=0)stallTap={x:e.clientX,y:e.clientY,id:e.pointerId,time:e.timeStamp,actor:i}
+   }else if(!paused&&owner==null&&e.button===0){
+     const j=Math.abs(ground.z-10)<3.8&&Math.abs(ground.x)<6?0:
+       pointer.intersectObjects([m.grind,m.grip,m.stand],false).length?1:
+       pointer.intersectObjects([m.consignment,m.skiff],false).length?2:-1
+     if(j>=0&&families.available(j)){
+       owner=e.pointerId;ctrl.enabled=false;stallTap=null
+       aidDrag={j,x:e.clientX,y:e.clientY,day:families.day}
+       canvas.setPointerCapture(owner);e.stopImmediatePropagation()
+     }
+   }
+   return
+ }
  if(overview||busy||e.button!==0)return
  if(owner!=null){e.stopImmediatePropagation();return}
  stallTap=null
  if(!e.isPrimary)return
  const p=point(e)
  const tap={x:e.clientX,y:e.clientY,id:e.pointerId,time:e.timeStamp}
+ if(g.day&&!g.inside){
+   const hit=pointer.intersectObjects([m.dayPurse,m.dayPole].filter(o=>o.visible),false)[0]
+   if(hit){stallTap={...tap,lookup:hit.object===m.dayPurse?'wallet':'follow'};return}
+ }
  const port=!g.inside&&e.isPrimary&&(zone===3||zone===0)?portAtPointer():-1
  if(port>=0){
    stallTap={...tap,port}
@@ -262,6 +941,12 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>{
  if(owner!=null&&owner!==e.pointerId)return
  if(stallTap&&Math.hypot(e.clientX-stallTap.x,e.clientY-stallTap.y)>8)stallTap=null
+ if(aidDrag){
+   const a=aidDrag,dx=e.clientX-a.x,dy=e.clientY-a.y
+   a.x=e.clientX;a.y=e.clientY
+   lendAt(a.j,(a.j===2?Math.max(dx,-dy):Math.hypot(dx,dy))/65)
+   return
+ }
  if(mode==='unload')g.harbor.raise((point(e).x-start)/9)
  if(mode==='route'){
    const p=point(e)
@@ -282,6 +967,12 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEve
  const tap=stallTap
  stop()
  if(ev==='pointerup'&&tap&&e.timeStamp-tap.time<600&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8){
+   if(tap.student!==undefined&&tap.student===visiting&&families){
+     if(river.life.teach(families,visiting)||river.life.join(families,visiting)){persist();tone(562)}
+     return
+   }
+   if(tap.actor!==undefined){focusPerson(tap.actor);return}
+   if(tap.lookup){$(tap.lookup).click();return}
    if(tap.door){enter();return}
    if(tap.bridge){if(g.bridge)bridge();return}
    if(tap.route){route(1-g.market.next);return}
@@ -292,15 +983,65 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEve
  }
 })
 function draw(now){
- const dt=Math.min(.07,(now-last)*.001);last=now
+ monitor(now,render.info.render.calls,front||overview?'西湖':families?'河湾':shop>=0?shops[shop]:'街区')
+ const dt=Math.max(0,Math.min(.07,(now-last)*.001));last=now
+ if(front){lakeTime+=dt;lake.draw(lakeTime,0);requestAnimationFrame(draw);return}
+ dawnFog.visible=!!families&&river.story.started&&families.time<3
+ if(dawnFog.visible){
+   dawnFog.position.set(Math.sin(families.time)*2,.38,12)
+   dawnFog.material.opacity=.18*(1-families.time/3)
+ }
  const old=g.bridge,spin=g.angle
- if(hold)g.push(dt*2.4)
- if(!$('restart').open)g.tick(dt)
+ const day=g.day
+ if(families){
+   const rate=watching?1:speed
+   const elapsed=grip.active||(!watching&&(paused||project>=0))||dayBook.open||journal.open||orderSheet.open||$('account').open||document.hidden?0:dt*rate
+   if(aidDrag&&(!elapsed||aidDrag.day!==families.day||!families.available(aidDrag.j)))stop()
+   if(aidDrag?.j===0)lendAt(0,dt/.42)
+   for(let i=0;i<rate&&elapsed;i++)river.play(dt)
+   sceneTime(g,families,elapsed*32/180)
+   g.palm=aidDrag?.j===0
+ }else if(day?.ended)endingTime+=dt
+ else if(!grip.active&&!overview&&!intro&&!$('restart').open&&!$('book').open&&!document.hidden){
+   const closed=day?.closed
+   for(let i=0;i<speed;i++){
+     if(hold)g.push(dt*2.4)
+     if(day)g.tick(dt);else river.tick(dt)
+   }
+   if(day?.closed&&!closed){tone(174,.9);tone(263,1.3)}
+   if(day?.ended){
+     stop();g.inside=false;follow=false;spot=-1;zone=1;ctrl.enabled=false
+     document.body.classList.add('final')
+     updateUI();home();showEnding(day)
+   }
+ }
+ if(!overview&&!day&&Math.floor(river.g.time)!==savedAt)persist()
  if(!overview&&old!==g.bridge)updateUI()
- if(overview){lake.draw(g.time);requestAnimationFrame(draw);return}
+ if(overview){lakeTime+=dt;lake.draw(lakeTime,dt);requestAnimationFrame(draw);return}
+ if(shop===0||shop===1)roomView.fit()
+ grip.draw()
+ if(shop>=0){
+   syncShop()
+   if(shop<2){roomView.draw(render,shop,river.shops.stage[shop],g.time);requestAnimationFrame(draw);return}
+ }
+ const s=river.shops,show=!day&&!families&&!g.inside
+ m.prosperLights.visible=show&&s.level>0;m.prosperGuests.visible=show&&s.level>1
+ for(let i=0;i<2;i++){
+   const cargo=m['prosperCargo'+i],guest=m['prosperPatron'+i],x=i?37:-16
+   cargo.visible=show&&(s.dock[i]+s.counter[i]>0)
+   if(s.dock[i])cargo.position.set(8+i*2,.23,37)
+   else cargo.position.set(x,.24,40)
+   guest.visible=show&&s.level>1
+   const a=g.time*.55+i*3
+   guest.position.set(x+2*Math.cos(a),.22+.1*Math.abs(Math.sin(8*a)),43+1.3*Math.sin(a))
+   guest.rotation.y=-a
+ }
+ const life=river.life
+ shopMotion(m,river,!day&&!g.inside,!!families,dt)
  const q=g.market
  animateMarket(q,g.time)
- southView(m,g.harbor,g.time,g.inside||zone===1||zone===2)
+ express(m,river.f,!!day||g.inside||zone===2)
+ southView(m,g.harbor,g.time,g.inside||zone===1||zone===2||!!families&&visiting>=0,g.river?.deal)
  const south=zone===3&&!g.inside,h=g.harbor
  let wharfText=''
  if(south){
@@ -310,11 +1051,11 @@ function draw(now){
      if($(id).textContent!==labels[i])icon(id,[Ship,Scale,Flame,Leaf][i],labels[i])
      $(id).setAttribute('aria-pressed',String(i===spot))
    }
-   $('market').textContent='鱼宴 '+h.done[0]+' 席　茶 '+h.done[1]+' 盏　下一担 · '+(h.next?'茶叶':'鲜鱼')
-   wharfText=spot===2&&h.serve[0]?'鱼上桌了，趁热吃！':spot===3&&h.serve[1]?'泡沫满盏，好茶。':
+   $('marketData').textContent='鱼宴 '+h.done[0]+' 席　茶 '+h.done[1]+' 盏　下一担 · '+(h.next?'茶叶':'鲜鱼')
+   wharfText=!day&&river.deal.open&&!river.deal.packing?(river.deal.fast?'快船':'回船')+'正往'+river.deal.buyer+'送'+river.deal.goods+'。':spot===2&&h.serve[0]?'鱼上桌了，趁热吃！':spot===3&&h.serve[1]?'泡沫满盏，好茶。':
      spot===2&&h.waiting[0]?'灶火正旺 · '+Math.floor(100*h.work[0])+'%':spot===3&&h.waiting[1]?'茶筅拂动 · '+Math.floor(100*h.work[1])+'%':
      h.phase==='dock'?(h.free?(h.lift?'慢些，篓子沉！':'船靠岸了，搭把手？'):'摊上还有货，等伙计来取。'):h.phase==='lift'?'两筐货，上岸喽！':
-     h.going?(h.target?'过桥，给茶馆送新茶。':'往东，给酒楼送鲜鱼。'):h.phase==='return'?'空船回上游了。':h.phase==='load'?'上游装货，稍等片刻。':'鲜鱼新茶，顺水而来。'
+     spot===1?'下一担先送'+(h.next?'茶叶':'鲜鱼')+'。':h.going?(h.target?'过桥，给茶馆送新茶。':'往东，给酒楼送鲜鱼。'):h.phase==='return'?'空船回上游了。':h.phase==='load'?'上游装货，稍等片刻。':'鲜鱼新茶，顺水而来。'
  }
  const east=!g.inside&&zone===2
  if(east){
@@ -323,10 +1064,10 @@ function draw(now){
    const job=q.waiting[0]?'煮浆':q.waiting[1]?'压板':''
    $('help').hidden=!job
    if(job&&$('help').textContent!==job)icon('help',HandHelping,job)
-   $('market').textContent='热浆 '+q.done[0]+' 碗　豆腐 '+q.done[1]+' 份　下一车 → '+names[q.next]
+   $('marketData').textContent='热浆 '+q.done[0]+' 碗　豆腐 '+q.done[1]+' 份　下一车 → '+names[q.next]
  }
  if(g.inside&&Math.floor(spin*2)!==Math.floor(g.angle*2))tone(130+Math.random()*22,.23)
- const t=g.time,w=Math.sin(g.steps),rest=['sit','rest','wait'].includes(g.phase)
+ const t=g.time,w=Math.sin(g.steps),rest=['sit','rest','wait'].includes(g.phase)||g.phase==='work'&&!day?.onRoad
  m.wheel.rotation.z=.48*t;m.water.position.z=1.7*Math.sin(t*.69)
  m.spray.position.set(5.53,-1.4+.14*Math.sin(8*t),.18)
  m.spray.rotation.y=-t*1.86
@@ -357,21 +1098,100 @@ function draw(now){
  m.legB.rotation.x=g.phase==='sit'?-1.36:rest?0:-w*.55
  m.load.visible=g.dir===1&&g.phase!=='rest'
  m.load.rotation.x=.053*Math.sin(g.steps+.3);m.load.position.y=m.porter.position.y-(g.phase==='drop'&&g.dir===1?.64*Math.max(0,5-g.z):0)
- boards.forEach((b,i)=>{b.visible=g.bridge?i<g.boards:(start===1?8-i:i)<preview})
- m.knot.visible=g.boards>=9;palm.visible=g.palm&&!g.bridge
+ drawWorks(day,now)
+ boards.forEach((b,i)=>{b.visible=(!!day||river.works.stages[0]<2)&&(families||g.bridge?i<g.boards:(start===1?8-i:i)<preview)})
+ m.knot.visible=(!!day||!river.works.ready(0))&&g.boards>=9;palm.visible=g.palm&&!g.bridge
+ if(families){
+   const st=river.story
+   if(st.first(families)&&st.bridge&&families.time<Math.max(5.3,st.bridge)+1.8){
+     palm.visible=true
+     m.knot.visible=false;for(const board of boards)board.visible=false
+   }
+   neighbors.draw(families)
+   if(selected>=0&&visiting<0){
+     const center=neighbors.cast[selected].position.clone().add(v(0,1.6,0))
+     const t=families.time
+     const dinner=Math.max(0,Math.min(1,(t-21.8)/2.2,(31-t)/2))
+     const loom=selected===1&&families.river.neighbors.sewing?Math.max(0,Math.min(1,t-18.5,23-t)):0
+     if(autoFrame)center.lerp(v(29.6,1.9,10),.78*dinner)
+     const delta=center.clone().sub(ctrl.target)
+     cam.position.add(delta);ctrl.target.add(delta)
+     if(autoFrame){
+       const offset=v(-.29,.51,.81).lerp(v(-.55,.65,.53),loom).lerp(v(-.14,.84,.52),dinner)
+       cam.position.copy(center).addScaledVector(offset,Math.max(20,13/cam.aspect))
+     }
+   }
+   ctrl.update()
+   if(watching){
+     const label=river.works.story(river,project)||'累计 · '+river.works.report(project)
+     if($('workNote').textContent!==label)$('workNote').textContent=label
+   }
+   fairUI.draw(families,selected,paused,speed,neighbors.cast,cam)
+   if(visiting>=0){
+     $('voice').textContent=life.words(visiting,river.f)
+     $('wish').textContent=life.canJoin(families,visiting)?'点摊车，邀来合卖':life.canTeach(families,visiting)?'点徒弟，陪练一次':life.practice[visiting]===families.day&&families.time<28?'已陪练 · 入夜记一次':''
+   }
+   drawAids()
+   render.render(scene,cam);requestAnimationFrame(draw);return
+ }
+ if(day){
+   animateDay(m,person,g,endingTime)
+   updateDay(g,zone)
+   if(follow){
+     if(day.onRoad&&zone!==3){zone=3;updateUI()}
+     const shift=person.position.clone().add(v(0,2,0)).sub(ctrl.target)
+     cam.position.add(shift);ctrl.target.add(shift)
+   }
+ }
  const text=east?(q.leave[0]>3?'热浆好了，当心烫！':q.leave[1]>3?'豆腐出锅，趁热带走。':q.waiting[0]?'朱伞下炉火正旺，浆快开了。':q.waiting[1]?'檐下，师傅正压豆腐。':q.loaded?'这一车去'+names[q.to]:q.active?'空车回磨坊了。':!g.stock?'磨坊在等下一担豆。':'磨坊出浆 · '+Math.floor(g.filled*100)+'%'):
  g.inside?(g.stock?'已磨 '+g.cups+' 碗  ·  这碗 '+Math.floor(g.filled*100)+'%':'豆子用完了，等下一担。'):
  !g.stock&&g.phase==='wait'?'磨坊等着这担豆，搭把手？':
  g.pending?'等我走完这几步！':g.phase==='sit'||g.phase==='rescue'?'哎哟，差点把豆子撒了。':
  g.phase==='cross'&&!g.bridge?'慢些，篮子还在后头呢。':g.phase==='wait'&&!g.bridge?'桥缺一截，借只手？':
  ['bank','detour','arch','return'].includes(g.phase)?'走远桥，正好吹吹风。':g.delivered?'送到 '+g.delivered+' 担  ·  磨好 '+g.cups+' 碗':'天刚亮，第一担黄豆出发了。'
- const story=south?wharfText:text
+ const story=(!canSave?'存档不可用 · ':day?'':'第'+river.f.day+'日 · ')+(south?wharfText:text)
  if($('story').textContent!==story)$('story').textContent=story
  if(!g.inside)ctrl.update()
  const p=(g.inside?v(19,2.45,.52):v(19,6.4,2.2)).project(cam)
  const x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2
  $('action').hidden=east||south||x<30||x>innerWidth-30||y<87||y>innerHeight-127||p.z>1
  $('action').style.left=x+'px';$('action').style.top=y+'px'
+ if(day&&!intro&&!day.ended){
+   const u=person.position.clone().add(v(0,5.4,0)).project(cam)
+   const left=(1+u.x)*innerWidth/2,top=(1-u.y)*innerHeight/2
+   $('tag').hidden=g.inside||u.z>1||top<103||top>innerHeight-132||left<50||left>innerWidth-50
+   $('tag').style.left=left+'px';$('tag').style.top=top+'px'
+   const tagText=day.boost?'长根 · 帮磨':day.onRoad?'去南埠':day.job==='dock'?'等船':'许长根'
+   if($('tag').textContent!==tagText)$('tag').textContent=tagText
+   if(Math.hypot(x-left,y-top)<58)$('action').hidden=true
+ }
  render.render(scene,cam);requestAnimationFrame(draw)
 }
-ctrl.enabled=false;lake.show(true);updateUI();requestAnimationFrame(draw)
+ctrl.enabled=false;lake.show(true);updateUI()
+function enterWorld(place){
+ front=false;document.body.classList.remove('front');$('front').hidden=true
+ last=performance.now()
+ if(place==='lake')return
+ if(place==='morning'){chapter(true);return}
+ if(place==='folk'){openTown();return}
+ if(place.startsWith('shop')){openShop(Number(place.slice(-1)));return}
+ const [area,point]=place==='mill'?[1,-1]:place.slice(4).split(':').map(Number)
+ overview=false;zone=area;spot=point;g.inside=place==='mill'
+ lake.show(false);ctrl.enabled=!g.inside;updateUI();home()
+}
+if(front){
+ document.body.classList.add('front');$('front').hidden=false
+ const room=resumePlace==='folk'?'河湾':resumePlace==='mill'?'磨坊':resumePlace.startsWith('shop')?shops[Number(resumePlace.at(-1))]:['全镇','河湾','东街','南埠'][Number(resumePlace[4])]
+ const t=river.f.time
+ $('frontLine').textContent=existing?'第 '+river.f.day+' 日　·　'+room+'　·　'+(t<4?'早市开张':t<21?'街坊正忙':t<25?'归家':t<28?'晚饭':'入夜'):'长根挑豆到了断桥边，借他一只手吧。'
+ if(existing&&resumePlace==='folk')$('frontLine').textContent='第 '+river.f.day+' 日　·　'+today(river).title
+ if(existing&&resumePlace==='folk'&&river.story.first(river.f)&&river.story.guided){
+   if(t<9&&!river.story.bridge)$('frontLine').textContent='长根还在断桥边，帮他把豆子送过河。'
+   else if(t<14&&river.story.bridge&&!river.story.cargo)$('frontLine').textContent='豆子送到了，去船边帮长根卸一篓货。'
+ }
+ $('continueGame').textContent=existing?'继续 · '+room:'走进河湾'
+ if(!canSave)$('saveWarning').textContent='存档读取失败，本次暂不保存'
+ $('continueGame').onclick=()=>enterWorld(resumePlace)
+ $('browseLake').onclick=()=>enterWorld('lake')
+}else enterWorld(entry)
+requestAnimationFrame(draw)

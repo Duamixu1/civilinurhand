@@ -15,8 +15,8 @@ internal class Market {
     var z=6f
     var yaw=1.5708f
     var roll=0f
-    private var index=1
-    private var clock=0f
+    internal var index=1
+    internal var clock=0f
     val waiting=IntArray(2)
     val done=IntArray(2)
     val work=FloatArray(2)

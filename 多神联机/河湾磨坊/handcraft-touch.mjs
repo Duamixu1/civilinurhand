@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright'
+import {River,riverKey} from './river.js'
+import {pathToFileURL} from 'node:url'
+const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+const p=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+try{
+ p.on('pageerror',err=>assert.fail(err.message));p.setDefaultTimeout(6000)
+ const r=new River()
+ r.tick(180*10)
+ for(let j=0;j<3;j++)r.works.build(r,0)
+ await p.addInitScript(([key,data])=>localStorage.setItem(key,data),[riverKey,r.encode()])
+ await p.goto(pathToFileURL(process.cwd()+'/河湾磨坊.html').href+'#folk')
+ const shot=async n=>{await p.waitForTimeout(500);await p.screenshot({path:'proof/'+n+'.png'})}
+ await p.waitForSelector('#showTrade')
+
+ const session=await p.context().newCDPSession(p)
+ const touch=(type,x,y)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y,id:1}]})
+ const drag=async(x,y,u,v,end='touchEnd')=>{
+   await touch('touchStart',x,y)
+   for(let j=1;j<=6;j++)await touch('touchMove',x+(u-x)*j/6,y+(v-y)*j/6)
+   await p.waitForTimeout(150)
+   console.log(await p.innerText('#gripNote'))
+   await touch(end)
+   await p.waitForTimeout(280)
+ }
+ const read=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),riverKey)
+ await p.click('#showTrade');await p.click('#worksOpen')
+ await shot('窄屏桥头小样')
+ await drag(235,500,140,440)
+ assert.match(await p.innerText('#workNote'),/商旅驿桥/)
+ await drag(342,465,140,440)
+ assert.match(await p.innerText('#workNote'),/风雨廊桥/)
+ await drag(290,478,140,440,'touchCancel')
+ assert.equal((await read()).meta.works.branch[0],0)
+ await drag(290,478,140,440)
+ assert.equal((await read()).meta.works.branch[0],2)
+ await p.click('#closeWorks')
+ await p.click('#showTrade');await p.click('#goShops')
+ for(let j=0;j<3;j++)await p.click('#shopAct')
+ await p.waitForTimeout(300)
+ await drag(195,449,282,470)
+ await p.screenshot({path:'proof/豆浆交船touch.png'})
+ assert.equal((await read()).meta.shops.dock[0],1)
+ await p.click('#tofuStreet')
+ await p.locator('#shopNav').getByText('豆腐作坊',{exact:true}).click()
+ for(let j=0;j<5;j++)await p.tap('#shopAct')
+ await p.waitForTimeout(350)
+ await drag(195,449,282,470,'touchCancel')
+ assert.equal((await read()).meta.shops.made[1],0)
+ await drag(195,449,109,463)
+ assert.equal((await read()).meta.shops.made[1],1)
+ await shot('桂婆接货390')
+ console.log('touch pickup, preview, cancel and delivery OK')
+}finally{await b.close()}

@@ -1,0 +1,264 @@
+<style>
+body:not(.folk) #families,.folk :is(header,nav,footer,#views,#market,#action,#story,#chapterStart){display:none}
+#families,#account{--seal:#a83723;--ink:#133f38;--sheet:#fff8e6;--trim:#bb976552;--shadow:0 3px 16px #211a142c;--song:"Songti SC","STSong",serif;color:var(--ink)}
+#families button,#account button{border-radius:7px;background:var(--sheet);font-weight:700;min-height:40px;white-space:nowrap;padding:8px 14px;box-shadow:var(--shadow);border-color:#924f2554}
+#families .deep,#account .deep{background:var(--ink);color:var(--sheet)}
+#families [aria-pressed=true],#account [aria-pressed=true]{background:var(--seal);color:#fff8df}
+#fairHeader,#fairControls,#fairTools,#portraits,#fairNews{position:fixed;display:flex;align-items:center;gap:5px}
+#fairHeader,#portraits,#fairNews,#fairControls{background:linear-gradient(105deg,#fffbeb,#f6e5c3 72%,#fff7dc);border:1px solid #98774a95;box-shadow:var(--shadow),inset 0 0 0 3px #fff8e2,inset 0 0 0 4px #bf9c6955;border-radius:5px}
+#fairHeader{top:var(--top);left:var(--left);padding:6px 13px 6px 6px;gap:11px;font-weight:bold}
+#fairHeader strong{background:var(--seal);color:#fff4d6;font-size:14px;width:36px;line-height:16px;text-align:center;border:1px solid;outline:1px solid var(--seal);transform:rotate(-4deg)}
+#fairClock{font-size:16px;white-space:nowrap}
+#fairControls{top:var(--top);right:var(--right);padding:3px;gap:0}
+#fairControls button,#portraits button{border:none;box-shadow:none;background:transparent;border-radius:3px;padding:5px 11px}
+#fairControls #audit{background:var(--ink);color:var(--sheet);letter-spacing:.13em}
+#fairTools{left:var(--left);top:calc(var(--top) + 54px)}
+#fairTools button{padding:6px 11px;font-size:14px;border-radius:3px}
+#portraits,#fairNews{left:50%;transform:translateX(-50%)}
+#portraits{bottom:var(--bottom);padding:5px;gap:0}
+#portraits button{gap:6px;padding:4px 12px;color:var(--mark)}
+#portraits button+button{border-left:1px solid #b38d5550}
+#portraits button[aria-pressed=true]{background:var(--mark);color:var(--sheet)}
+#portraits svg:first-child{width:44px;height:44px}
+#portraits svg:last-child{width:24px;height:24px}
+#portraits strong{font-size:17px;letter-spacing:.08em}
+#fairNews{bottom:calc(var(--bottom) + 73px);width:max-content;max-width:94vw;padding:10px 18px;gap:10px;line-height:1.45;text-align:center;font-weight:700;pointer-events:none}
+#wish{color:var(--seal);font-size:14px}
+#wish:empty{display:none}
+#families .folkLabel{position:fixed;transform:translate(-50%,-100%);font-size:14px;background:var(--mark);color:white;border:1px solid #ffeec9;border-radius:5px;min-height:0;min-width:0;padding:4px 9px;box-shadow:0 2px 7px #1d100944}
+#families .folkLabel:after{content:'';position:absolute;bottom:-6px;border-top:6px solid var(--mark);border-inline:5px solid transparent}
+#account{border-radius:10px;width:min(520px,96vw);padding:21px 24px;background:linear-gradient(130deg,#fffdf3,#faeed5);border:1px solid #b29b73;box-shadow:0 10px 48px #291c1355,inset 0 0 0 5px #fff8e2,inset 0 0 0 6px #bf9c6955;max-height:93dvh}
+#account::backdrop{background:#102c285f}
+#account div.section{display:flex;justify-content:space-between;align-items:center;gap:5px}
+#account h2{margin:0;font-size:25px}
+#account button{padding:6px 12px;min-width:0;font-size:15px;box-shadow:none}
+#account #accounts{margin:12px 0;display:flex;gap:5px}
+#accounts button{flex:1}
+#account #accounts button{padding-inline:3px}
+#account [data-route]{display:block;text-align:left;white-space:normal;width:100%;margin:4px auto;font-size:14px}
+#account [data-route]:disabled{opacity:.56}
+#fairDetail{max-height:52dvh;overflow-y:auto;overscroll-behavior:contain;margin:12px 0;line-height:1.65}
+#fairDetail h3{margin:6px 0;color:var(--seal)}
+#fairDetail p{margin:5px 0}
+#fairDetail .ruled{border-block:1px solid #ba9d66;padding:7px 0;margin:8px 0}
+#fairDetail .cash{display:grid;grid-template-columns:1fr 1.45fr .8fr 1fr;gap:4px;line-height:1.9;border-top:1px dashed var(--trim)}
+#fairDetail .cash b{text-align:right}
+#account #closeBook{flex:1}
+
+#fairDetail svg{vertical-align:middle;width:25px;height:25px;margin-right:6px}
+#fairDetail h3 svg{height:35px;width:35px}
+#fairDetail{font-variant-numeric:tabular-nums}
+#accountsTitle:after{content:'记';font-size:14px;color:var(--seal);border:2px solid;margin-left:9px;padding:1px 3px;display:inline-block;transform:rotate(-7deg)}
+@media(max-width:675px){
+ #fairHeader{gap:6px;padding-right:9px}
+ #fairClock{font-size:14px}
+ #fairControls button,#fairTools button{padding:5px 8px;min-width:39px;font-size:14px}
+ #portraits{width:min(94vw,400px)}
+ #portraits button{flex:1;min-width:0;padding:2px;position:relative;flex-direction:column;gap:0}
+ #portraits svg:first-child{width:39px;height:39px}
+ #portraits svg:last-child{position:absolute;width:21px;height:21px;top:22px;left:calc(50% + 7px);background:var(--sheet);border-radius:50%}
+ #portraits strong{font-size:14px}
+ #fairNews{bottom:calc(var(--bottom) + 82px);font-size:14px;flex-direction:column;gap:1px;padding:8px 12px}
+ #families .folkLabel{font-size:12px;padding:4px 6px}
+ #account{padding:17px 14px}#account button{font-size:14px;padding:5px 8px}
+}
+@media(max-height:540px){
+ #portraits button{padding:1px 7px;gap:3px;flex-direction:row}
+ #portraits svg:first-child{width:33px;height:33px}
+ #portraits strong{font-size:14px}
+ #portraits svg:last-child{display:none}
+ #fairNews{bottom:calc(var(--bottom) + 57px);font-size:14px;padding:6px 10px}
+ #account{padding:10px 16px}#account #accounts{margin:4px 0}#fairDetail{max-height:43dvh;margin:5px 0}
+}
+@media(max-width:365px){#fairHeader strong{display:none}#fairHeader{height:48px}}
+#families .riverAid{position:fixed;transform:translate(-50%,-100%);min-width:0;min-height:34px;padding:5px 10px;font-size:14px;background:#ffe9b9;border:1px solid #92562a;box-shadow:0 2px 0 #75452b,0 4px 9px #39231655;color:#673317;border-radius:4px}
+#families .riverAid:after{content:"";position:absolute;bottom:-8px;left:calc(50% - 5px);border-top:7px solid #75452b;border-inline:5px solid transparent}
+#families .riverAid:before{content:"";width:6px;height:6px;border-radius:50%;background:#bf4124}
+#bayLife{background:#963722;color:#fff8e2}
+@media(max-width:425px){footer:has(#bayLife:not([hidden])) button{padding:7px;gap:3px}}
+@media(max-width:365px){footer:has(#bayLife:not([hidden])) svg{display:none}}
+#contracts{width:min(456px,94vw);max-height:90dvh;overflow:auto;padding:20px;border:1px solid #b49a6c;border-radius:10px;background:linear-gradient(132deg,#fffdf2,#f7ebce);color:#173e36;box-shadow:0 15px 50px #13252361;font:16px/1.55 "Songti SC",serif}
+#contracts::backdrop{background:#0a262263}
+#contracts .row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#contracts button{touch-action:pan-y;min-height:40px;border:1px solid #b49a6c;border-radius:5px;background:#fffaf0;color:#153f34;padding:6px 10px;font-size:15px;box-shadow:none}
+#contracts .pair button{flex:1}
+#contracts .pair button:not(.choice){padding:5px 3px;white-space:nowrap;font-size:clamp(12px,3.3vw,15px)}
+#contracts h2{font-size:23px;margin:0}
+#contracts p{margin:8px 0;font-size:14px}
+#contracts summary{cursor:pointer;color:#765735;font-size:14px;padding:7px 0}
+#contracts .choice small.late{color:#a53b24}
+#contracts .receipt .row{margin-top:7px}
+#contracts .receipt>b+small{display:inline;margin-left:8px}
+#contracts strong{color:#94361e}
+#contracts .choice{display:block;padding:10px 11px;text-align:left;line-height:1.7;white-space:nowrap}
+#contracts .forecast{background:#e6eddd;border-left:3px solid #23634e;padding:8px 10px;font-weight:700;color:#194d42}
+#contracts .forecast.risk{background:#f5e3cd;border-color:#ac4423;color:#8d3520}
+#contracts .choice b{display:block;font-size:16px}
+#contracts .choice small{font-size:12px}
+#contracts #closeOrder{min-height:34px}
+@media(max-width:360px){#contracts .choice b{font-size:14px}#contracts .choice{font-size:13px}#contracts .forecast{font-size:13px}}
+#contracts button[aria-pressed=true]{border-color:#216552;background:#e6eddc;box-shadow:inset 0 0 0 1px #216552}
+#contracts small{font-size:13px;letter-spacing:0;display:block;color:#6e583b}
+#contracts .receipt{margin:13px 0 10px;padding:10px 1px;border-block:1px solid #ba986d99}
+#contracts #signOrder{display:block;width:100%;background:#15493f;color:#fff3d2;margin-top:12px}
+#families #orderBook{background:#99442e;color:#fff3d2}
+@media(max-width:420px){#contracts{padding:14px;font-size:14px}#contracts .row{gap:5px}#contracts button{padding:5px;font-size:14px}#fairTools button{padding-inline:6px}}
+@media(max-height:510px) and (min-width:650px){
+ #contracts{width:min(690px,95vw);padding:12px;display:none}
+ #contracts[open]{display:block;width:min(500px,94vw)}
+ #contracts .receipt,#contracts p,#contracts #signOrder{margin:0}
+ #contracts .receipt{padding:4px 0}
+ #contracts .choice{padding:5px;line-height:1.5}
+ #contracts .forecast{font-size:14px}
+}
+</style>
+<style>
+.constructing #families{display:none}
+#works{position:fixed;inset:0;z-index:14;color:#173c35;font:600 16px/1.45 "Songti SC","STSong",serif}
+#works section{position:absolute;top:var(--top,16px);left:50%;transform:translateX(-50%);width:min(430px,96vw);text-align:center;background:linear-gradient(112deg,#fffae8,#f3dfb8);border:1px solid #bb905e;border-radius:6px;box-shadow:0 5px 24px #42251433;padding:10px;box-sizing:border-box}
+#works button{background:#fff8e6;border:1px solid #bf9762;color:#193d32;font:inherit;padding:6px 10px;min-height:41px;border-radius:4px}
+#works [aria-pressed=true]{background:#17483e;color:#fff7db}
+#works p{margin:6px 0 0;font-size:15px}
+#works #watchWork{margin-top:6px;color:#fff8df;background:#17483e}
+#works:has(#watchWork:not([hidden])) #workPrice{display:none}
+#works #workNote{display:inline-block;margin-right:6px}
+#works #paths{margin-top:5px;border-top:1px solid #b39361;padding-top:5px}
+#works #paths button{margin:2px}
+#works.choosing :is(#watchWork,#improve,#placeWork,#workNote){display:none}
+#works #paths .sample{display:inline-block;vertical-align:top;width:48%;min-width:0;padding:7px 3px;line-height:1.5}
+#works #paths small{display:block;font-size:13px;font-weight:400;text-wrap:balance}
+#works #paths small:last-child{margin-top:4px;opacity:.88}
+#works #paths .sample[aria-pressed=true]{background:#17483e;color:#fff7db}
+#works.choosing section{max-height:90dvh;overflow:auto}
+@media(min-width:800px) and (orientation:landscape){
+ #works.choosing section{left:16px;transform:none;width:min(430px,42vw)}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #works.choosing section{left:6px;transform:none;width:36vw;max-height:96dvh}
+ #works.choosing #workTabs{display:none}
+ #works #paths small{font-size:12px}
+}
+#works.watching :is(#paths,#improve,#workTabs,#workPrice,#placeWork){display:none}
+#works.watching section{top:auto;bottom:var(--bottom,4%);width:max-content;max-width:96vw;display:flex;align-items:center;gap:10px}
+#works.watching :is(#watchWork,#workNote){margin:0}
+#works #placeWork{position:absolute;top:70%;left:50%;transform:translate(-50%,0);background:#9f3d26;color:#fff5d0;box-shadow:0 3px 10px #372b2266;padding:9px 19px;white-space:nowrap}
+#placeWork:before{content:"";position:absolute;top:-10px;left:calc(50% - 9px);border-bottom:10px solid #9f3d26;border-inline:9px solid transparent}
+#placeWork:disabled{background:#45382e}
+@media(max-width:440px),(max-height:540px){#works button{padding:4px;font-size:14px}#works section{padding:6px;top:5px}#works p{font-size:13px;margin:2px}#families #fairTools{gap:3px}#families #fairTools button{font-size:13px;padding-inline:4px}}
+</style>
+<div id="works" hidden>
+ <section><div id="workTabs"><button>永久木桥</button> <button>水力磨坊</button> <button>临河仓库</button> <button id="closeWorks">收起</button></div>
+ <p id="workPrice"></p><p id="workNote"></p>
+ <button hidden id="watchWork">1× 看一会</button> <button hidden id="undoTrial">撤下小样</button> <button hidden id="improve">改建</button>
+ <div id="paths" hidden></div></section>
+ <button id="placeWork"></button>
+</div>
+<style>
+#fairTools{max-width:95vw;flex-wrap:wrap}
+#tradeTools{display:flex;gap:4px;flex-wrap:wrap}
+#families #fairTools [aria-expanded=true]{color:#fff9e8;background:#993c27}
+#families:not(.showPeople) #fairNews{bottom:var(--bottom)}
+#families #tradeTools button{padding-inline:8px}
+@media(max-width:620px){#tradeTools{width:100%}}
+#gripNote{position:fixed;left:50%;transform:translateX(-50%);top:17%;background:#123c34ed;color:#fff4cf;border:1px solid #d9b57b;padding:8px 14px;max-width:92vw;width:max-content;text-align:center;pointer-events:none;z-index:101;font:600 16px/1.45 "Songti SC",serif;border-radius:5px}
+#gripNote:empty{display:none}
+body.carrying :is(#works section,#placeWork,#shopOverlay,#families){visibility:hidden;pointer-events:none}
+body.carrying #gripNote{top:6%}
+#works{touch-action:none}
+#works #placeWork{top:auto;bottom:5%}
+body.shopping > :not(canvas,#shopOverlay,#gripNote){display:none!important}
+#shopOverlay[hidden]{display:none!important}
+#shopOverlay{position:fixed;inset:0;z-index:90;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:max(10px,env(safe-area-inset-top)) 6px max(12px,env(safe-area-inset-bottom));font:600 16px/1.45 "Songti SC",serif;color:#16463c}
+#shopOverlay div{pointer-events:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:5px;background:#fff4ddec;padding:7px;border:1px solid #ddbf87;box-shadow:0 4px 14px #28190632;border-radius:6px;text-align:center}
+#shopOverlay button{font:inherit;display:inline-flex;width:auto;height:auto;border-radius:4px;border:0;background:transparent;color:inherit;min-width:0;min-height:36px;padding:4px 12px;box-shadow:none}
+#shopOverlay button[hidden]{display:none}
+#shopOverlay button:hover{background:#eace98}
+#shopOverlay button.active,#shopOverlay #shopAct{background:#16463c;color:#ffefcb}
+#shopOverlay #shopAlt{background:#9e3926;color:#fff4d8}
+#shopOverlay small,#shopOverlay strong{width:100%}
+#shopOverlay small{font-size:14px;font-weight:500;display:block;margin:0}
+#shopOverlay small:before{display:none}
+@media(max-width:500px){.south footer button{width:17.5vw;min-width:0;padding:4px;gap:2px}.south footer button svg{width:15px}#shopOverlay #shopNav{display:grid;grid-template-columns:repeat(4,auto)}#shopNav button:first-child{grid-row:span 2}}
+@media(max-width:700px),(max-height:520px){#shopOverlay{font-size:14px}#shopOverlay button{padding:3px 7px}#shopOverlay div{gap:2px;padding:4px}#shopOverlay small{font-size:12px}}
+#shopOverlay:not(.tofu) #bayTools,#shopOverlay.tofu:not(.switching) #shopNav button:not(:first-child),#shopOverlay.tofu:not(.reading) #shopHint{display:none}
+#shopOverlay.tofu #shopNav,#shopOverlay.tofu #bayTools{display:flex;border:0;background:none;box-shadow:none;gap:3px}
+#shopOverlay.tofu #shopNav{align-self:flex-start;max-width:calc(100% - 150px);justify-content:start}
+#shopOverlay.tofu.switching #shopNav button.active{display:none}
+#shopOverlay.tofu.switching #shopNav{background:#fff9e8f7;border-top:2px solid #b29262}
+#shopOverlay.tofu #bayTools{position:absolute;right:10px;top:10px}
+#shopOverlay.tofu button{border-radius:2px;font-weight:600;box-shadow:none}
+#shopOverlay.tofu #shopNav button,#shopOverlay.tofu #bayTools button{background:#faf3dc;color:#264339}
+#shopOverlay.tofu #tofuBook{border-left:4px solid #9d3928}
+#shopOverlay.tofu div:last-child{background:#fff9e8f5;border:0;border-top:2px solid #a18c63;border-radius:1px;padding:6px 16px;box-shadow:0 4px 15px #2d322124;width:max-content;max-width:96vw}
+#shopOverlay.tofu #shopHint{white-space:pre-line;text-align:left;line-height:2;border-block:1px solid #b1655080;margin:4px 0}
+#shopOverlay.tofu div:last-child{width:min(398px,96vw);gap:2px;padding:5px 6px}
+#shopOverlay.tofu.reading div:last-child{padding:8px 10px}
+#shopOverlay.tofu #shopHint{line-height:1.75;padding:4px 8px}
+#shopOverlay.tofu #bayTools button[aria-expanded=true]{background:#264339;color:#fff4d8}
+@media(max-height:520px){#shopOverlay.tofu.reading div:last-child{align-self:flex-end;width:290px;font-size:13px}}
+/*tofu-fonts*/
+#shopOverlay.tofu button{font:400 19px/1.32 tofu-figures,tofu-brush,serif;padding-inline:9px;font-synthesis:none}
+#shopOverlay.tofu #shopTitle,body.shopping:has(#shopOverlay.tofu) #gripNote{font:400 18px/1.4 tofu-figures,tofu-voice,serif}
+#shopOverlay.tofu #shopHint{font:400 16px/1.65 tofu-figures,tofu-ledger,serif}
+#shopOverlay.tofu #shopRate{font-size:16px}
+@media(max-width:420px),(max-height:530px){
+ #shopOverlay.tofu button{font-size:17px;padding-inline:6px}
+ #shopOverlay.tofu #shopTitle{font-size:17px}
+ #shopOverlay.tofu #shopHint{font-size:15px}
+}
+#shopOverlay.tofu #shopAlt{background:transparent;color:#963728;border-left:1px solid #cca77f}
+</style>
+<section id="shopOverlay" hidden>
+<div id="shopNav"><button id="shopBack">‹ 河湾</button></div>
+<div id="bayTools"><button id="tofuStreet">沿街</button><button id="tofuBook">铺账</button></div>
+<div><strong id="shopTitle"></strong><small id="shopHint"></small><button id="shopAct"></button><button id="shopAlt"></button><button id="shopRate">1×</button></div>
+</section>
+<section id="families">
+ <div id="labels"></div>
+ <button hidden class="riverAid" title="按住河面或横划搭桥，送豆赶早有赏">搭桥</button>
+ <button hidden class="riverAid" title="来回推动石磨，请没接到活的街坊吃饭">推磨</button>
+ <button hidden class="riverAid" title="向岸上拖货篓，多卸一份粮">卸船</button>
+ <div id="fairHeader"><button id="skipDawn">自由游玩</button><button id="journalOpen" aria-label="河湾志">河湾志</button><span id="fairClock"></span></div>
+
+ <div id="fairControls"><button id="fairSpeed" title="切换时间速度">1×</button><button id="freeze">暂停</button><button class="deep" id="audit">账簿</button></div>
+ <div id="fairTools"><button id="dayOpen" aria-haspopup="dialog">今日</button><button id="folkLake">西湖</button><button id="townView">全景</button><button id="showPeople" aria-controls="portraits" aria-expanded="false" hidden>人物</button><button id="showTrade" aria-controls="tradeTools" aria-expanded="false" hidden>经营</button><div id="tradeTools" hidden><button id="raisePay">磨坊赶工</button><button id="workshop">进磨坊</button><button id="orderBook">订单</button><button id="worksOpen">营造</button><button id="goShops">逛街</button></div></div>
+ <div id="fairNews"><span id="voice"></span><span id="wish"></span></div><div id="portraits"></div>
+</section>
+<style>
+#families [hidden]{display:none!important}
+#families #skipDawn{background:#f9edcf;color:#74432d;padding:4px 6px;font-size:13px;min-height:34px}
+#families #journalOpen{background:#9f3624;color:#fff8df;padding:4px 7px;border-radius:3px;font-size:14px;min-height:36px}
+#journal{color:#173e36;background:linear-gradient(120deg,#fffcef,#f5e7c9);width:min(420px,92vw);padding:22px;border:1px solid #ba9b68;border-radius:6px;box-shadow:inset 0 0 0 5px #fff9e8,inset 0 0 0 6px #bb986f80;font:16px/1.55 "Songti SC",serif;max-height:86dvh;overflow:auto}
+#journal::backdrop{background:#112e294d}
+#journal h2{margin:0;color:#96351e;font-size:21px}
+#journal p{border-bottom:1px solid #b89b7066;margin:0;padding:12px 0}
+#journal button{margin:12px 7px 0 0;background:#17493e;color:#fff9e8;border-radius:4px;font-size:15px;padding:9px}
+#journal button:last-child{background:transparent;color:#17493e}
+#journal button:disabled{opacity:.5}
+@media(max-width:420px){#fairHeader #fairClock{font-size:13px}#families #journalOpen{font-size:13px;padding:3px}}
+</style>
+<style>
+#families #dayOpen{color:#fffae7;background:#913820}
+#dayBook{width:min(378px,92vw);max-height:86vh;box-sizing:border-box;padding:22px 24px;border:1px solid #b99b6c;border-radius:6px;background:linear-gradient(118deg,#fffbee,#f6ebcf);color:#153e36;box-shadow:0 12px 45px #162b2459;font:18px/1.55 var(--voice)}
+#dayBook::backdrop{background:#102a263b}
+#dayBook h2{margin:0 0 10px;font:29px var(--brush)}
+#dayBook small{float:right;color:#963420;border:1px solid;padding:0 5px;font-size:15px}
+#dayBook p{margin:6px 0}
+#dayBook #dayCost{color:#884021;font-size:16px}
+#dayBook aside{white-space:pre-line;font-size:15px;margin-top:12px;padding-top:8px;border-top:1px solid #ba9b6866}
+#dayBook button{margin:18px 10px 0 0;font:18px var(--voice);padding:8px 14px;background:#18483d;color:#fff9e8;border-radius:4px}
+#dayBook button:last-child{color:#18483d;background:transparent}
+</style>
+<dialog id="dayBook" aria-labelledby="dayName">
+ <small id="dayStamp"></small><h2 id="dayName"></h2>
+ <p id="dayLine"></p><p id="dayCost"></p>
+ <aside id="dayGoal"></aside><aside id="dayLog"></aside>
+ <button id="dayGo"></button><button id="dayClose">先看看</button>
+</dialog>
+<dialog id="journal" aria-label="河湾志"></dialog>
+<dialog id="contracts" aria-label="河湾订单"></dialog>
+<dialog id="account" aria-labelledby="accountsTitle">
+ <div class="section"><h2 id="accountsTitle">河湾账房</h2><button id="leaveFolk">回差一文</button></div>
+ <div id="accounts"></div><div id="fairDetail"></div>
+ <div class="section"><button id="newTown">重开小镇</button><button class="deep" id="closeBook">合上账簿</button></div>
+</dialog>

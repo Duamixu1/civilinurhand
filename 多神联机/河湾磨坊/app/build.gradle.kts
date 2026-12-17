@@ -10,10 +10,14 @@ android {
 
     defaultConfig {
         applicationId = "studio.duami.hewan"
+        val preview = providers.gradleProperty("morningPreview").isPresent
+        val folk = providers.gradleProperty("folkPreview").isPresent
+        if (folk) applicationIdSuffix = ".folk" else if (preview) applicationIdSuffix = ".morning"
+        manifestPlaceholders["millLabel"] = if (folk) "四家生计" else if (preview) "差一文" else "河湾磨坊"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 30
+        versionName = "2.3.0-preview.1"
         ndk { abiFilters.add("arm64-v8a") }
     }
 

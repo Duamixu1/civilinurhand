@@ -1,10 +1,14 @@
+import {buildKitchen} from './kitchen-art.mjs'
+import {tofuArt} from './tofu-art.mjs'
+import {handcraftArt} from './handcraft-art.mjs'
+import {buildWorks} from './works-art.mjs'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {routes} from './market.js'
 import {southBank} from './south.mjs'
 import {westLake} from './west-lake.mjs'
-export function models(){
+export function models(rig=false){
  let seed=711, parts={}, pieces=[]
  const r=()=> (seed=seed*16807%2147483647)/2147483647, pick=a=>a[Math.floor(r()*a.length)]
  const {sin,cos,PI}=Math, V=(...a)=>new T.Vector3(...a)
@@ -18,7 +22,7 @@ export function models(){
    const n=g.attributes.normal, colors=new Float32Array(n.count*3), col=new T.Color(c)
    for(let i=0;i<n.count;i++){
      let f=.79+.15*n.getY(i)-.14*n.getX(i)+.08*n.getZ(i)
-     col.clone().multiplyScalar(f).toArray(colors,i*3)
+     colors[i*3]=col.r*f;colors[i*3+1]=col.g*f;colors[i*3+2]=col.b*f
    }
    g.setAttribute('color',new T.BufferAttribute(colors,3));pieces.push(g)
  }
@@ -137,6 +141,8 @@ export function models(){
  // Rice paddies, stakes, scattered flowers along the cut edge
  for(let s of [-1,1]){
    for(let j=0;j<2;j++){
+     const bed=pieces
+     if(s>0)pieces=[]
      const x=s*(15+j*9)
      box(x,.12,16.5,8.9,.23,6.5,0x607c44)
      box(x,.27,16.5,8.35,.11,5.9,0x779b64)
@@ -149,6 +155,7 @@ export function models(){
        rod([a+.2,top,b],[a+.49,top-.07,b],.105,c,4)
        rod([a+.49,top-.07,b],[a+.65,top-.36,b],.088,c,4)
      }
+     if(s>0){save("prosperField"+j);pieces=bed}
    }
    for(let i=0;i<19;i++){
      const x=s*(6.5+i)
@@ -255,6 +262,13 @@ export function models(){
    box(x,y+.22,z+.69,.46,.87,.12,red)
  }
  basket(0,0,0);save('bag')
+ // Preserve the baked web meshes. PICO actors rotate about local neck and shoulder pivots.
+ function joint(name,start,x,y,z){
+   if(!rig)return
+   const chunk=pieces.splice(start)
+   const geo=mergeGeometries(chunk).translate(-x,-y,-z)
+   parts[name]=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.93}))
+ }
  const skin=0xf1ab76
  function head(h,hat){
    lump(0,h,0,.78,.78,.74,skin,1)
@@ -283,14 +297,19 @@ export function models(){
    box(-.03,2.52,.626,.16,1.08,.08,cream,0,0,-.69)
    box(.19,2.71,.64,.14,.63,.08,cream,0,0,.73)
    for(let j of [-1,1]){
+     const shoulder=pieces.length
      rod([j*.5,2.59,0],[j*.89,2.04,.49],.29,c)
      const handY=i?2.88:2.34
      rod([j*.89,2.04,.49],[j*.54,handY,.88],.21,c)
      lump(j*.54,handY,.9,.21,.22,.25,skin,1)
+     if(!i)joint('folkArm0'+(j<0?'L':'R'),shoulder,j*.5,2.59,0)
      if(i)rod([j*.86,2.15,.56],[j*.81,2.31,.64],.23,cream)
    }
    if(i)rod([-.97,2.88,.9],[.97,2.88,.9],.09,wood,12)
-   head(3.32,!i);save(i?'master':'porter')
+   const neck=pieces.length
+   head(3.32,!i)
+   if(!i)joint('folkHead0',neck,0,2.79,0)
+   save(i?'master':'porter')
  }
  for(let j of [-1,1]){
    cyl(j*.34,.76,j*.15,.32,.19,1.27,ink)
@@ -638,5 +657,173 @@ export function models(){
  cyl(0,1.26,0,.19,.2,.34,red)
  save('sign')
  southBank({r,pick,put,box,rod,cyl,lump,save,tree,resident,crock,bank,lattice,peach,pine,greens,cream,ink,tile,wood,dark,red,gold,jade,ochre,path})
+ // Changgen's punt is smaller than the merchant's roofed ferry.
+ for(let i=-7;i<=7;i++){
+   const f=Math.abs(i)/7,w=3.25-1.86*f**3,h=.17+.65*f**4
+   box(0,h,i*.5,w,.47,.51,i%2?0x985338:0xa95e35)
+   for(const s of [-1,1]){
+     box(s*(w-.2)/2,h+.36,i*.5,.23,.57,.53,dark)
+     box(s*(w-.2)/2,h+.66,i*.5,.23,.055,.53,ochre)
+   }
+ }
+ for(let z of [-2,2])box(0,.66,z,2.64,.16,.61,wood)
+ rod([1.42,1,1.96],[1.42,1.02,-3.64],.068,cream)
+ cyl(0,.412,.5,.61,.61,.014,0x2a413e,9)
+ save('dayPunt')
+ box(0,.452,.5,1.49,.076,1.61,0xffbd6e,0,.18)
+ for(const x of [-.52,.52])for(const z of [-.04,1.04])cyl(x,.503,z,.07,.07,.046,dark)
+ save('dayPatch')
+ lump(0,0,0,.36,.37,.29,0x8f2c21,1)
+ cyl(0,.32,0,.25,.125,.23,0xc54525,9)
+ cyl(0,.236,0,.197,.195,.066,gold)
+ cyl(0,0,.265,.144,.144,.044,gold,10,PI/2)
+ box(0,0,.29,.085,.085,.02,dark)
+ save('dayPurse')
+ rod([0,.18,0],[.37,5.5,0],.105,0xc37c34)
+ for(const h of [.6,1,4.8,4.9,5.1])cyl(.067*h,h,0,.112,.112,.06,dark)
+ save('dayPole')
+ box(0,.88,0,3.75,.22,1.94,wood)
+ for(const s of [-1,1]){
+   box(s*1.32,.46,0,.24,.89,1.32,dark)
+   cyl(s*.84,1.26,0,.71,.36,.56,0xf9efcf,18)
+   cyl(s*.84,1.55,0,.705,.7,.043,0x255774,18)
+   cyl(s*.84,1.578,0,.615,.61,.029,0x8bb0a7,18)
+ }
+ save('dayTray')
+ for(let i=0;i<2;i++){
+   cyl(i? .84:-.84,1.6,0,.64,.64,.046,0xfff4cf,18)
+   save('dayMilk'+i)
+ }
+ // Three neighbours share the porter's gait, with their own silhouettes.
+ for(let i=1;i<=3;i++){
+   const coat=[0,0x187e7c,0xe39d2d,0x72426d][i],hair=i===3?0x90857b:ink
+   cyl(0,1.98,0,.57,i===2?.71:.93,1.95,coat)
+   cyl(0,1.78,0,.77,.82,.23,i===1?red:dark)
+   box(.01,2.44,.65,.14,1.05,.08,cream,0,0,-.65)
+   box(.17,2.66,.64,.14,.68,.08,cream,0,0,.64)
+   const neck=pieces.length
+   lump(0,3.24,0,.79,.76,.74,skin,1)
+   lump(0,3.62,-.09,.85,.59,.79,hair,1)
+   for(const j of [-1,1]){
+     const shoulder=pieces.length
+     rod([j*.52,2.54,0],[j*.78,2,.38],.28,coat)
+     rod([j*.78,2,.38],[j*.52,2.2,.91],.223,i===2?skin:cream)
+     lump(j*.51,2.19,.94,.21,.23,.2,skin)
+     joint('folkArm'+i+(j<0?'L':'R'),shoulder,j*.52,2.54,0)
+     lump(j*.72,3.28,0,.15,.22,.16,skin)
+     lump(j*.269,3.24,.681,.072,.098,.072,ink)
+     box(j*.28,3.41,.68,.24,.05,.04,hair,0,.18*j,j*(i===2?.32:-.18))
+     lump(j*.43,3.09,.591,.139,.06,.068,0xd77557)
+     if(i===1){
+       lump(j*.67,4.03,-.16,.37,.4,.39,ink,1)
+       cyl(j*.65,3.87,-.12,.33,.34,.103,red)
+     }
+     if(i===3)box(j*.44,3.21,.62,.21,.025,.03,dark,0,.48*j,-.1*j)
+   }
+   box(.04,2.99,.697,i===2?.24:.13,.048,.052,0xa73d26,0,0,i===3?-.12:.17)
+   if(i===1){
+     const rolls=pieces.length
+     for(let z=0;z<3;z++)rod([-.3,1.42+z*.25,-.76],[.77,3.05+z*.25,-.61],.185,[cream,red,0x86bab3][z])
+     const fabric=rig?pieces.splice(rolls):[]
+     lump(-.76,3.87,.18,.16,.15,.13,gold)
+     joint("folkHead1",neck,0,2.73,0);pieces.push(...fabric)
+   }else if(i===2){
+     cyl(0,3.64,0,.819,.857,.37,0xb63626,12,0,0,.12)
+     for(let s of [0,1])box(.92,3.67-.34*s,-.13,.82,.208,.19,red,0,0,-.3-.35*s)
+     joint("folkHead2",neck,0,2.73,0)
+     box(-.39,1.53,.653,.39,.36,.09,0x2c6a7c,0,-.37,.18)
+   }else{
+     lump(.11,4.09,-.28,.58,.48,.5,hair,1)
+     rod([-.63,3.9,-.23],[.95,4.27,-.28],.058,wood)
+     lump(.95,4.27,-.28,.164,.165,.165,jade)
+     joint("folkHead3",neck,0,2.73,0)
+     box(0,1.58,.78,.94,1.04,.085,0x697c6a)
+   }
+   save('folkBody'+i)
+ }
+ for(let i=0;i<4;i++){
+   if(i)for(const j of [-1,1]){
+     cyl(0,-.58,0,.25,.17,1.08,0x374856,8)
+     cyl(0,-.85,0,.21,.18,.28,i===2?cream:0x62676e,8)
+     lump(0,-1.11,.12,.26,.17,.42,i===2?wood:ink)
+     save('folkFoot'+i+(j<0?'L':'R'))
+   }
+   cyl(0,0,0,.41,.19,.344,cream,12)
+   cyl(0,.166,0,.357,.372,.04,0xd59b49)
+   rod([-.19,.16,0],[.52,.32,.31],.036,dark)
+   save('folkBowl'+i)
+ }
+ for(let i=0;i<3;i++)box(29.6,1.84,9.1+i*.9,3.3,.24,.89,i===1?0xc07336:wood)
+ for(let j of [-1,1])for(let k of [-1,1])box(29.6+j*1.24,.97,10+k*.96,.26,1.78,.26,dark)
+ cyl(29.6,2.19,10,.62,.48,.48,0x396675)
+ cyl(29.6,2.44,10,.54,.54,.044,cream)
+ for(const x of [27.5,31.7]){
+   cyl(x,2.87,8,.101,.11,5.54,dark)
+   cyl(x,4.72,8,.49,.49,.84,red,10)
+   for(const y of [4.25,5.16])cyl(x,y,8,.4,.41,.12,gold)
+ }
+ box(29.6,5.41,8,4.98,.14,.16,wood)
+ save('folkTable')
+ // The first purchases stay in the world even after their hiring bonus expires.
+ for(const j of [-1,1]){
+   lump(0,-1.11,.12,.275,.195,.442,0xcda05b)
+   for(const x of [-1,1])rod([.186*x,-1.11,.38],[0,-.96,.33],.05,0xb3321f)
+   cyl(0,-.91,0,.227,.21,.11,0xb3321f)
+   save('folkShoe'+(j<0?'L':'R'))
+ }
+ rod([-.6,1.65,-.88],[.67,3.1,-.94],.147,0x98532a,7)
+ rod([-.28,2.01,-.88],[.27,2.62,-.91],.18,gold,8)
+ for(let j=0;j<5;j++)rod([-.22+.1*j,2.08+.11*j,-.89],[-.18+.1*j,2.13+.11*j,-.89],.188,cream,8)
+ save('folkShuttle')
+ cyl(0,.85,0,.71,.81,1.12,0x8c4736,10)
+ for(const y of [.36,1.31])cyl(0,y,0,.815,.815,.11,ink,10)
+ box(0,.74,.69,.66,.55,.105,0x47362f)
+ for(let j=0;j<3;j++)lump(.16*(j-1),.63,.762,.1,.14,.09,0xff922d)
+ cyl(0,1.68,0,.61,.36,.68,0x2d525a,12)
+ cyl(0,2.08,0,.35,.68,.22,0x633931,12)
+ lump(0,2.23,0,.143,.131,.144,gold)
+ rod([.3,1.71,0],[.91,2.13,0],.125,0x2d525a)
+ save('folkStove')
+ // A narrow red-trimmed dispatch boat occupies the western channel.
+ for(let i=-10;i<=10;i++){
+   const z=i*.36,f=Math.abs(i/10),w=2.67-2.18*f**2.7,y=.56*f**3
+   box(0,y,z,w,.51,.37,i%2?wood:0xa55e38)
+   for(const s of [-1,1]){
+     box(s*(w-.14)/2,y+.38,z,.17,.56,.37,dark)
+     box(s*(w-.14)/2,y+.68,z,.19,.11,.37,red)
+     box(s*(w-.14)/2,y+.54,z,.19,.05,.37,gold)
+   }
+ }
+ for(const z of [-1.9,.15,1.9])box(0,.59,z,2.23,.14,.37,ochre)
+ // Boatman, bamboo rain hat, pennant and brass lantern.
+ cyl(0,1,-1.64,.46,.57,1.13,jade)
+ cyl(0,1.43,-1.64,.46,.48,.11,cream)
+ lump(0,1.95,-1.6,.46,.51,.45,0xf0ba82,1)
+ for(const s of [-1,1]){
+   lump(.16*s,1.97,-1.19,.042,.065,.045,ink)
+   rod([s*.29,1.4,-1.5],[s*.44,1.11,-1.04],.15,jade)
+ }
+ cyl(0,2.48,-1.62,.06,.78,.44,gold,16)
+ cyl(0,2.25,-1.62,.79,.77,.066,ochre,16)
+ rod([-.85,.46,-2.1],[-.85,3.4,-2.1],.052,dark)
+ box(-.85,2.94,-2.78,.06,.72,1.35,red)
+ box(-.85,2.94,-2.7,.08,.36,.36,cream,PI/4)
+ cyl(0,1.22,2.88,.19,.19,.55,red)
+ cyl(0,1.52,2.88,.23,.23,.095,gold)
+ save('orderHull')
+ rod([-.32,0,0],[1.92,-1.44,-1.46],.067,ochre)
+ rod([1.9,-1.44,-1.46],[2.4,-1.78,-1.8],.17,wood)
+ save('orderOar')
+ for(const side of [-1,1]){
+   cyl(side*.52,.45,0,.48,.39,.85,ochre,10)
+   for(let i=0;i<3;i++)cyl(side*.52,.13+.32*i,0,.43+i*.04,.43+i*.04,.062,dark,10)
+   cyl(side*.52,.93,0,.37,.51,.16,cream,12)
+   box(side*.52,1.03,0,.13,.052,.8,red)
+ }
+ save('orderParcel')
+ tofuArt({box,cyl,rod,lump,save,wood,dark,gold,tile,cream,red})
+ handcraftArt({box,cyl,rod,save,wood,dark,gold,tile,cream,red})
+ buildWorks({box,cyl,rod,lump,save,wood,dark,gold,tile,cream,red})
+ buildKitchen({box,cyl,rod,lump,save,wood,dark,gold,tile,cream,red})
  return {...parts,...westLake()}
 }

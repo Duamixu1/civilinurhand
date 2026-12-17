@@ -1,5 +1,33 @@
 {
-  "name":"hewan-mill","private":true,"type":"module",
-  "scripts":{"build":"node build.mjs","check":"node check.mjs"},
-  "dependencies":{"three":"0.180.0","esbuild":"0.25.12","lucide":"0.468.0","playwright":"1.56.1","pngjs":"7.0.0"}
+  "name": "hewan-mill",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check:hands": "node handcraft-ui.mjs && node handcraft-touch.mjs",
+    "check:economy": "node economy-check.mjs && node economy-ui.mjs",
+    "check:first": "node first-day-check.mjs",
+    "check:journey": "node journey-check.mjs",
+    "build": "node build.mjs",
+    "check": "node check.mjs",
+    "check:lineage": "node lineage-check.mjs && node lineage-ui.mjs && node mentor-ui.mjs && node cart-ui.mjs",
+    "check:shops": "node shops-check.mjs && node shops-ui.mjs",
+    "check:morning": "node morning-check.mjs && node morning-ui.mjs",
+    "check:neighbors": "node neighbors-check.mjs && node neighbors-ui.mjs",
+    "check:works": "node works-check.mjs && node works-ui.mjs",
+    "check:orders": "node orders-check.mjs && node orders-ui.mjs",
+    "check:river": "node river-check.mjs && node river-ui.mjs",
+    "check:folk": "node folk-check.mjs && node folk-ui.mjs",
+    "build:site": "tsc --noEmit --strict --target es2022 --moduleResolution bundler --module esnext runtime.ts && node build.mjs --web && node site-build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "lucide": "0.468.0",
+    "playwright": "1.56.1",
+    "pngjs": "7.0.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
 }

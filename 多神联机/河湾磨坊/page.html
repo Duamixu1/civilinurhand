@@ -27,6 +27,10 @@ body:not(.in):not(.east) #story{width:max-content;max-width:96%;left:50%;transfo
 .onLake #story,.onLake #views,.onLake #action,.onLake #market,.onLake footer,.onLake nav,.onLake #backLake{display:none}
 .onLake header{color:#193e39;text-shadow:0 0 8px #fffef4,0 0 20px #fffef4}
 .onLake h1{font-size:36px}
+#mapbar #streetTour{background:#9e4026;color:#fff6dc}
+@media(max-width:430px){#mapbar button:not(#listen) svg{display:none}#mapbar{gap:4px}}
+.onLake.lakeDark header,.onLake.lakeDark #locale{color:#ffe5ab;text-shadow:0 1px 5px #031629,0 0 14px #071932}
+#zoom #lakeHour{padding:5px;font-size:14px;white-space:nowrap;border-radius:8px;min-height:40px;color:#fff1c8;background:#824126}
 #mapbar,#places,#heard{position:fixed;bottom:4%;left:50%;transform:translateX(-50%);display:flex;gap:9px}
 #mapbar button:not(#listen),#backLake{border-radius:7px;padding:10px 20px;font-weight:bold;white-space:nowrap}
 #showPlaces,#backLake,#lakeUI [aria-pressed=true]{background:#16483e;color:#fff6d6}
@@ -37,6 +41,8 @@ body:not(.in):not(.east) #story{width:max-content;max-width:96%;left:50%;transfo
 #places button:hover{background:#e1eadb}
 #heard{bottom:calc(4% + 220px);color:white;background:#174033de;border-radius:6px;padding:7px 16px}
 #heard:empty{display:none}
+#streetNews{position:fixed;bottom:calc(var(--bottom,4%) + 62px);left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;padding:8px 16px;background:#173d36ee;color:#fff3d1;border-left:4px solid #b34926;border-radius:4px;pointer-events:none;line-height:1.5}
+@media(max-width:600px) and (min-height:580px){#streetNews{bottom:calc(var(--bottom,4%) + 112px);font-size:13px}}
 #backLake{position:fixed;left:4%;top:calc(4% + 86px)}
 #pins button{position:fixed;transform:translate(-50%,-50%);border-radius:4px;min-height:32px;font-weight:bold;white-space:nowrap;box-shadow:0 2px 10px #102b2b66;padding:6px 9px;font-size:14px}
 @media(max-width:770px),(max-height:550px){#backLake{top:4%;left:auto;right:calc(4% + 140px);padding:6px 10px}#backLake svg{display:none}.south header{background:none}.south h1{font-size:19px}}
@@ -70,7 +76,17 @@ footer,#mapbar{bottom:var(--bottom)}
 #heard{bottom:calc(var(--bottom) + 226px);white-space:nowrap}
 #market{bottom:calc(var(--bottom) + 96px)}
 #story,.east #story{bottom:calc(var(--bottom) + 58px)}
-#market,#story{pointer-events:none}
+#story{pointer-events:none}
+#market{pointer-events:auto;border-radius:3px;min-height:34px;padding:5px 10px;font-size:15px;gap:9px}
+#marketLabel{font-family:var(--brush);color:#983720;font-size:17px}
+#market[aria-expanded=false] #marketData{display:none}
+#marketData{font-family:var(--ledger)}
+#market[aria-expanded=false]{left:var(--left);transform:none}
+body:not(.carrying):has(#families:is(.showTrade,.showPeople)) #gripNote{visibility:hidden}
+#chapter .record,#contracts .choice,#works .sample,#fairDetail,.record span{font-family:var(--ledger)!important}
+#contracts .choice b,#works .sample b,header small{font-family:var(--brush)}
+@media(max-width:430px){#marketData{font-size:13px}#market{gap:4px;padding-inline:7px}}
+
 #veil{z-index:8}
 .changing #veil{pointer-events:auto}
 #restart{color:#1b473d;background:#fffdf2;padding:22px;border-radius:8px;border:1px solid #52655540;box-shadow:0 10px 50px #102e3147}
@@ -126,11 +142,77 @@ footer,#mapbar{bottom:var(--bottom)}
 @media(max-height:550px) and (max-width:650px){
  .south footer button{width:72px}
 }
+#openNeighbors{background:#16483e;color:#fff2d3;padding:5px;font-size:14px;border-radius:8px;min-height:40px}
+#streetBook{width:min(355px,86vw);box-sizing:border-box;background:#fff5db;color:#153f35;border:1px solid #b59064;padding:20px;border-radius:9px;font:16px/1.65 "Songti SC",serif}
+#streetBook::backdrop{background:#102c2a52}
+#streetBook h2{font-size:20px;letter-spacing:1px;margin:0 0 12px}
+#streetBook p{margin:4px 0}
+#streetBook p:nth-child(-n+3){border-left:3px solid #ad492e;padding-left:7px}
+#streetBook p:nth-child(2){border-color:#39847a}
+#streetBook p:nth-child(3){border-color:#ce8c34}
+#streetBook h3{font-size:15px;margin:14px 0 6px;color:#93402b;border-bottom:1px solid #d8bf95}
+#streetBook form{display:flex;justify-content:flex-end;gap:12px;margin-top:16px}
+#streetBook button{padding:6px 12px;border-radius:6px}
+@media(max-width:380px){#streetBook{padding:12px;font-size:14px}#zoom{gap:3px}}
 </style>
 <body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><button id="backLake" title="回到西湖"></button>
-<div id="lakeUI"><div id="locale"></div><div id="pins" hidden></div><div id="zoom"></div><div id="mapbar"></div>
+<dialog id="streetBook"><h2></h2><section></section><form method="dialog"><button type="button" id="resumeLake">回到自动</button><button>合上</button></form></dialog>
+<div id="lakeUI"><div id="streetNews" role="status" hidden></div><div id="locale"></div><div id="pins" hidden></div><div id="zoom"></div><div id="mapbar"></div>
 <div id="places" hidden></div><div id="heard" role="status"></div></div>
 <dialog id="restart" aria-labelledby="restartTitle"><h2 id="restartTitle">重新开局？</h2>
 <p>本局的桥、送货和出餐进度都会清空。</p>
 <div><button id="keep" autofocus>继续这一局</button><button id="again">重新开局</button></div></dialog>
-<script>/*bundle*/</script></body></html>
+<!--morning-->
+<!--households-->
+<style>
+:root{
+ --brush:tofu-figures,tofu-brush,serif;
+ --voice:tofu-figures,tofu-voice,serif;
+ --ledger:tofu-figures,tofu-ledger,serif;
+}
+body{font-family:var(--voice);font-synthesis:none}
+body :is(#story,#line,#fairNews,#voice,#wish,#streetNews,#gripNote,#heard,#after,#note,#workNote,#market,#locale,.sheet,#chapter,#families,#labels,#portraits){
+ font-family:var(--voice)!important;font-weight:400!important
+}
+body :is(dialog,dialog p,dialog section,#fairDetail,#accounts,#fairClock,#ledger,#receipt,#balance,#goal,#prices,#quote,#estimate,#workInfo){
+ font-family:var(--ledger)!important;font-weight:400!important
+}
+body :is(h1,h2,h3,button,#tag,.section strong,#pins button){
+ font-family:var(--brush)!important;font-weight:400!important
+}
+body :is(#pins button,#places button,#mapbar button,#views button,#zoom button,#families button,footer button,#action,#backLake,dialog button,.sheet button){
+ border-radius:3px!important;box-shadow:none!important
+}
+body :is(#views,#places,#mapbar){background:#fff8e6f5;border-radius:4px;box-shadow:0 2px 8px #44291117}
+#zoom:not(.expanded) :is(#showPins,#centerLake,#closer,#further){display:none}
+#zoom #lakeTools{color:#16473f;background:#fff8e6;border:0;min-height:40px;padding:5px;font-size:16px}
+#zoom #lakeTools[aria-expanded=true]{background:#16473f;color:#fff8e6}
+@media(max-width:600px) and (min-height:580px){#zoom.expanded{gap:3px;width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}}
+@media(max-height:470px){#zoom.expanded{grid-template-columns:repeat(2,auto)}}
+body #pins button:not(.actionPin):not(.areaPin),body #places button,body #locale{font-family:var(--voice)!important}
+body :is(#views button,#mapbar button,footer button,#fairTools button,#fairControls button,dialog button){font-size:max(16px,1em)}
+@media(max-width:600px),(max-height:540px){
+ body :is(#views button,#mapbar button,footer button,#fairTools button,#fairControls button,dialog button){font-size:15px}
+}
+</style>
+<style>
+body.front> :not(canvas,#front){display:none!important}
+body.front canvas{pointer-events:none}
+#front{position:fixed;inset:0;z-index:150;display:flex;flex-direction:column;justify-content:space-between;align-items:center;background:linear-gradient(#fbf6e7aa,transparent 26%,transparent 66%,#f8f3e3ea);padding:max(3vh,env(safe-area-inset-top)) 12px max(3vh,env(safe-area-inset-bottom));text-align:center;color:#163d34}
+#front[hidden]{display:none}
+#front h1{font:400 clamp(40px,6.8vh,78px)/1.13 var(--brush);margin:0;letter-spacing:.12em;text-shadow:0 1px 8px #fff9e8}
+#front h1 i{font:400 15px/1.05 var(--brush);letter-spacing:1px;display:inline-block;vertical-align:middle;writing-mode:vertical-rl;color:#fff4dc;background:#9e3826;padding:5px 3px;border:1px solid #fff1d5;outline:1px solid #9e3826;transform:rotate(4deg)}
+#front p{font:400 18px/1.45 var(--voice);margin:0 auto 10px;padding:4px 12px;width:fit-content;background:#fff8e8ee;border-block:1px solid #b89e7070}
+#front button{font-size:21px;border-radius:3px;padding:9px 22px;background:#fff7e4;border-color:#ba9e72;margin:0 4px}
+#front #continueGame{background:#17473e;color:#fff2ce;border-color:#17473e}
+#front #continueGame:hover{background:#266052}
+#front #saveWarning{display:block;font:16px var(--voice);color:#822f22;background:#fff6de}
+#front #saveWarning:empty{display:none}
+@media(max-height:520px){#front{align-items:flex-start;padding:12px 20px}#front h1{font-size:34px}#front p{font-size:15px;margin-bottom:5px}#front button{font-size:17px;padding:6px 12px}}
+@media(max-width:510px){#front{justify-content:space-around}#front p{font-size:16px}#front button{font-size:18px;padding:8px 13px}}
+</style>
+<section id="front" aria-label="掌上文明" hidden>
+ <h1>掌上文明<i>临安</i></h1>
+ <div><p id="frontLine"></p><button id="continueGame">走进河湾</button><button id="browseLake">逛西湖</button><span id="saveWarning"></span></div>
+</section>
+<script id="game-entry">location.replace('./河湾磨坊.html'+location.search+location.hash)</script></body></html>

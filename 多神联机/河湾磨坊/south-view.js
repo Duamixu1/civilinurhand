@@ -1,5 +1,19 @@
 // Stage the same shipment at the boat, weighing stall, and the two counters.
-export function southView(m,h,t,upstream){
+export function express(m,f,hidden){
+ const d=f?.river?.deal
+ const show=!hidden&&d?.open&&d.fast
+ m.orderHull.visible=m.orderOar.visible=!!show
+ m.orderParcel.visible=!!show&&d.held>0
+ if(!show)return
+ const t=f.time*180/32
+ const u=d.packing?0:Math.min(1,Math.max(0,(t-d.depart)/d.travel))
+ const x=-4.04-1.62*u*u,y=-1.14+.055*Math.sin(4*t),z=25+13*u
+ const a=-.24*u,b=.34*Math.sin(t*4)
+ m.orderHull.position.set(x,y,z);m.orderHull.rotation.y=a
+ m.orderOar.position.set(x+.26,y+1.14,z-.98);m.orderOar.rotation.set(0,a+b,.06*Math.cos(t*4))
+ m.orderParcel.position.set(x+Math.sin(a),y+.3,z+1);m.orderParcel.rotation.y=a
+}
+export function southView(m,h,t,upstream,deal){
  const put=(n,x,y,z,angle=0,lean=0,sz=1,on=true)=>{
    const part=m[n]
    part.visible=Boolean(on)&&!upstream
@@ -16,7 +30,7 @@ export function southView(m,h,t,upstream){
  put('wake',px,-1.285,pz,angle+.04*sin(t*3),0,1,afloat)
  put('ferryman',px-1.09,-.21+bob,pz-3.9,1.24,.08*paddle,.81)
  put('oar',px-.55,1.51+bob,pz-3.86,angle+.4*paddle,0,.95)
- put('consignment',px+.61+8.9*swing,-.41+bob+4.9*sin(swing*PI)+2.28*swing,pz+2.13+.52*swing,angle*(1-swing),0,.94,h.loaded||high)
+ put('consignment',px+.61+8.9*swing,-.41+bob+4.9*sin(swing*PI)+2.28*swing,pz+2.13+.52*swing,angle*(1-swing),0,.94,h.loaded||high||h.phase==='return'&&deal?.open&&!deal.packing&&!deal.fast)
  put('hawker',15.32,.21,34.88,-.58,high?.3*swing:.071*sin(2*t))
  const bounce=.115*abs(sin(h.steps*1.4))
  put('runner',h.px,.25+bounce+(abs(h.px)<10?.16:0),h.pz,h.facing,.093,.94)

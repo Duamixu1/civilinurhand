@@ -77,8 +77,8 @@ export function southBank({r,pick,put,box,rod,cyl,lump,save,tree,resident,crock,
      }
    }
  }
- reed(-11,29,9.3);reed(11.8,51,7.3)
- for(const p of [[-32,33,11,pine],[-29,25,8,peach],[28,30,10,peach],[68,24,11,pine],[63,26,12,peach],[54,32,8,greens],[67.5,39,8,pine],[-31,50,6,greens],[64,51,6,greens],[29,52,5,pine]])tree(...p)
+ reed(-12,51,9.3);reed(11.8,51,7.3)
+ for(const p of [[-32,33,11,pine],[-29,25,8,peach],[34,28,10,peach],[68,24,11,pine],[63,26,12,peach],[54,32,8,greens],[67.5,39,8,pine],[-31,50,6,greens],[64,51,6,greens],[29,52,5,pine]])tree(...p)
  for(let i=0;i<136;i++){
    const x=-33+r()*102,z=i%2?52+r()*3:22+r()*2.7
    if(Math.abs(x)<11||z<28&&x>26&&x<44)continue
