@@ -63,7 +63,7 @@ check(port.done.every(n=>n>10))
  check.equal(t.totalHearts,0)
  check(VILLAGERS.every(v=>t.points[v.id]===0))
  check(t.cash>0&&t.cash===t.earned)
- check.equal(t.day,3)
+ check.equal(t.day,4)
 }
 {
  const g=new Mill(),t=new Town()
@@ -106,14 +106,48 @@ check(port.done.every(n=>n>10))
  check(t.give('porter','cake').ok)
  check(t.tasks.gift)
  t.finish('palm');t.finish('palm')
- check.equal(t.incense,3+3+3)
+ check.equal(t.incense,10+3+3)
  check.equal(t.task.id,'east')
+}
+// 祈愿：挑夫在断口前求助，施虹桥后过河；没人帮的摊子出餐打六折。
+{
+ const t=new Town(),g=new Mill()
+ t.welcome()
+ let n=0
+ while(!t.prayers.some(p=>p.kind==='bridge')&&n++<3000){g.tick(1/30);t.observe(g,1/30)}
+ const p=t.prayers.find(p=>p.kind==='bridge')
+ check(p,'porter should pray at the broken bridge')
+ const before=t.incense
+ check.equal(t.cast(p.id),'')
+ check.equal(t.incense,before-3)
+ check(g.bridge)
+ for(let i=0;i<60;i++){g.tick(1/30);t.observe(g,1/30)}
+ check(p.done&&t.stats.answered===1&&t.stats.miracles===1)
+ check(t.points.porter>0)
+}
+{
+ const t=new Town(),g=new Mill()
+ t.welcome();t.quiet=true
+ for(let n=0;n<30*200;n++){g.tick(1/30);t.observe(g,1/30)}
+ check.equal(t.stats.answered+t.stats.missed,0)
+ check(!t.news)
+ const cash=t.cash
+ g.market.waiting[0]=1;t.prayers.push({id:99,kind:'cook',left:30,total:30})
+ for(let n=0;n<30*12&&g.market.waiting[0];n++){g.tick(1/30);t.observe(g,1/30)}
+ check.equal(t.stats.missed,1)
+ check(t.cash-cash>0&&t.cash-cash<t.price(0,false))
+ t.news={id:'rain',left:45}
+ const dry=t.price(0,false)
+ t.decide(1)
+ check(t.rain&&t.price(0,false)<dry&&!t.news)
+ t.earn(300);g.tick(1/30);t.observe(g,1/30)
+ check.equal(t.level,2)
 }
 {
  const t=new Town(),g=new Mill()
  t.dayLength=10
- for(let n=0;n<30*71;n++){g.tick(1/30);t.observe(g,1/30)}
- check.equal(t.day,8)
+ for(let n=0;n<30*80&&!t.fairs;n++){g.tick(1/30);t.observe(g,1/30)}
+ check.equal(t.day,6)
  check.equal(t.fairs,1)
  check.equal(t.results.rows.length,8)
  check.deepEqual(t.results.rows.map(r=>r.rank),[1,2,3,4,5,6,7,8])
@@ -146,12 +180,40 @@ try{
   check.deepEqual(errors,[])
   await page.close()
  }
+ // 祈愿、神迹、急报和收账卡。
+ for(const [w,h] of [[1280,800],[390,844]]){
+  const page=await browser.newPage({viewport:{width:w,height:h},isMobile:w<900,hasTouch:w<900})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.goto(new URL('./河湾磨坊.html?day=45&news',import.meta.url).href)
+  await page.waitForSelector('#intro[open]')
+  for(let i=0;i<3;i++)await page.click('#introNext')
+  await page.waitForSelector('.prayer:not([hidden])',{timeout:20000})
+  const incense=+(await page.innerText('#hIncense'))
+  await page.click('.prayer:not([hidden]) >> nth=0')
+  await page.waitForSelector('#prayPop:not([hidden])')
+  await page.click('#prayCast')
+  await page.waitForFunction(n=>+document.getElementById('hIncense').textContent<n,incense,{timeout:3000})
+  await page.waitForFunction(()=>document.getElementById('hud').classList.contains('hasNews'),null,{timeout:20000})
+  await page.click('#hud')
+  await page.waitForSelector('#newsDlg[open]')
+  await page.screenshot({path:'proof/急报'+w+'.png'})
+  await page.click('#newsBtns button >> nth=1')
+  await page.waitForSelector('#newsDlg:not([open])',{state:'attached'})
+  await page.waitForSelector('#summary:not([hidden])',{timeout:60000})
+  await page.waitForTimeout(600)
+  await page.screenshot({path:'proof/收账'+w+'.png'})
+  await page.click('#summary')
+  check(await page.locator('#summary').isHidden())
+  check.deepEqual(errors,[])
+  await page.close()
+ }
  for(const [w,h] of [[1280,800],[390,844]]){
   const page=await browser.newPage({viewport:{width:w,height:h}})
   await page.addInitScript(skipIntro,KEY)
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
-  await page.goto(new URL('./河湾磨坊.html',import.meta.url).href)
+  await page.goto(new URL('./河湾磨坊.html?quiet&day=900',import.meta.url).href)
   await page.waitForSelector('#build svg',{timeout:5000,state:'attached'})
   async function snap(name){
     await page.waitForTimeout(600)
@@ -340,7 +402,7 @@ try{
  await mobile.addInitScript(skipIntro,KEY)
  const problems=[]
  mobile.on('pageerror',e=>problems.push(e.message))
- await mobile.goto(new URL('./河湾磨坊.html',import.meta.url).href)
+ await mobile.goto(new URL('./河湾磨坊.html?quiet&day=900',import.meta.url).href)
  await mobile.tap('#showPins')
  await mobile.waitForSelector('#pin4')
  const pt=await mobile.locator('#pin4').boundingBox()

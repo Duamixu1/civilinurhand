@@ -29,7 +29,7 @@ function lantern(p,x,y,z){
  cyl(l,dark,0,.3,0,.02,.02,.6,4)
  return l
 }
-export function townDecor(scene){
+export function townDecor(scene,m){
  const root=new T.Group();scene.add(root)
  // 土地庙：三级。一级是小石龛，二级添红柱匾额，三级重塑金身。
  const shrine=new T.Group();shrine.position.set(...SHRINE);shrine.rotation.y=.35;root.add(shrine)
@@ -72,9 +72,55 @@ export function townDecor(scene){
  box(gate,stone,0,5.7,0,9.4,.5,.7)
  box(gate,red,0,6.6,0,3.2,1,.3);box(gate,gold,0,6.6,.17,2.6,.7,.05)
  roof(gate,tile,0,7.6,0,4.4,1.2,1.6);roof(gate,tile,-2.9,6.7,0,2.8,.9,1.2);roof(gate,tile,2.9,6.7,0,2.8,.9,1.2)
+ // 行人：繁华越高，街上走的人越多。高等级时会有香客往庙里去。
+ const walkers=[],kinds=['walker','patron','diner','scholar','vendor','buyer','guest']
+ const paths=[[[-27,44.6],[-11,44.6],[11,44.6],[62,44.6]],[[24,6.6],[34,6.6],[44,1.2]],[[34,6.6],[52,12.6]],
+   [[42,20],[42,23.3],[29,24.3],[27.4,43]],[[-19,39],[-19,43.5],[-21.5,45.5],[-21.5,51.5],[-23.4,53]],[[11,44.6],[15,42],[15,39.5]]]
+ for(let i=0;i<16;i++){
+   const src=m[kinds[i%kinds.length]];if(!src)continue
+   const w=src.clone();w.castShadow=true;w.visible=false;root.add(w)
+   const path=paths[i===0?4:i===1?0:i%paths.length],len=path.slice(1).reduce((s,p,j)=>s+Math.hypot(p[0]-path[j][0],p[1]-path[j][1]),0)
+   walkers.push({w,path,len,at:(i*7.3)%len,speed:1.6+(i%4)*.35,dir:i%2?1:-1})
+ }
+ function walk(k,dt,t){
+   k.at+=k.dir*k.speed*dt
+   if(k.at>k.len){k.at=k.len;k.dir=-1}else if(k.at<0){k.at=0;k.dir=1}
+   let d=k.at
+   for(let j=1;j<k.path.length;j++){
+     const [ax,az]=k.path[j-1],[bx,bz]=k.path[j],seg=Math.hypot(bx-ax,bz-az)
+     if(d<=seg||j===k.path.length-1){
+       const f=Math.min(1,d/seg)
+       k.w.position.set(ax+(bx-ax)*f,.25+.12*Math.abs(Math.sin(t*7+k.len)),az+(bz-az)*f)
+       k.w.rotation.y=Math.atan2((bx-ax)*k.dir,(bz-az)*k.dir)
+       return
+     }
+     d-=seg
+   }
+ }
+ // 神迹和应愿时的一团光点。
+ const sparks=Array.from({length:48},()=>{const s=new T.Mesh(new T.OctahedronGeometry(.28,0),new T.MeshBasicMaterial({color:0xffd36b,transparent:true}));s.visible=false;root.add(s);return {s,life:0,v:new T.Vector3()}})
+ let last=0
  return {
    shrine,
+   burst(pos,color){
+     let n=0
+     for(const p of sparks){
+       if(p.life>0)continue
+       p.life=1;p.s.visible=true;p.s.position.copy(pos);p.s.material.color.setHex(color)
+       const a=Math.random()*6.28;p.v.set(Math.cos(a)*(1+Math.random()*2),3+Math.random()*4,Math.sin(a)*(1+Math.random()*2))
+       if(++n>=14)break
+     }
+   },
    update(town,t){
+     const dt=Math.min(.1,Math.max(0,t-last));last=t
+     const crowd=Math.min(walkers.length,2+3*(town.level-1)+Math.floor(town.totalHearts/8))
+     walkers.forEach((k,i)=>{k.w.visible=i<crowd;if(i<crowd)walk(k,dt,t)})
+     for(const p of sparks){
+       if(p.life<=0)continue
+       p.life-=dt*.8;p.v.y-=dt*4;p.s.position.addScaledVector(p.v,dt);p.s.rotation.y+=dt*6
+       p.s.material.opacity=Math.max(0,p.life);p.s.scale.setScalar(.6+p.life)
+       if(p.life<=0)p.s.visible=false
+     }
      const level=town.shrine
      for(const p of pillars)p.visible=level>=2
      plaque.visible=level>=2
@@ -178,8 +224,8 @@ export function shrineUI(town,{onChange,onIntro}={}){
    get isOpen(){return dlg.open},
    ledger,
    // 每帧取新消息。面板开着时刷新数字，选物品时不打断。
-   tick(now){
-     for(const e of town.events.splice(0))toast(e)
+   tick(now,take){
+     for(const e of town.events.splice(0))if(!take?.(e))toast(e)
      if(dlg.open&&now-shown>1000&&!picking){shown=now;render()}
    }
  }

@@ -12,6 +12,7 @@ import {Users,Gift,Landmark,Trophy} from 'lucide'
 import {Town,KEY,villager,TAGS} from './god.js'
 import {townDecor,shrineUI,SHRINE} from './shrine-view.js'
 import {hud,intro} from './hud.js'
+import {prayerView} from './prayer-view.js'
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
 const render=new T.WebGLRenderer({canvas,antialias:true})
 render.shadowMap.enabled=true;render.shadowMap.type=T.PCFSoftShadowMap
@@ -26,8 +27,10 @@ for(const [name,part] of Object.entries(m)){
 const query=new URLSearchParams(location.search)
 if(query.has('fresh'))localStorage.removeItem(KEY)
 const town=Town.load(localStorage)
-if(query.has('day'))town.dayLength=Math.max(5,+query.get('day')||180)
-const decor=townDecor(scene)
+if(query.has('day'))town.dayLength=Math.max(5,+query.get('day')||120)
+town.quiet=query.has('quiet')
+if(query.has('news'))town.newsAt=0
+const decor=townDecor(scene,m)
 const saveTown=()=>town.save(localStorage)
 setInterval(saveTown,5000)
 addEventListener('pagehide',saveTown)
@@ -130,7 +133,8 @@ points.forEach((id,i)=>$(id).onclick=()=>southAct(i))
 const pages=[['godFolk',Users,'居民','folk'],['godGifts',Gift,'供品','gifts'],['godWorks',Landmark,'建设','works'],['godFair',Trophy,'赛会','fair']]
 document.querySelector('footer').insertAdjacentHTML('beforeend',pages.map(([id,,label])=>`<button id="${id}" title="${label}" hidden></button>`).join(''))
 const temple=shrineUI(town,{onChange:saveTown,onIntro:()=>guide.show()})
-const status=hud(town,{open:p=>{stop();temple.open(p)}})
+const prayers=prayerView(town,{m,cam,go:i=>{stop();visit(i)},visible:()=>!overview&&!busy,burst:(p,c)=>decor.burst(p,c)})
+const status=hud(town,{open:p=>{stop();temple.open(p)},news:()=>{stop();prayers.showNews()}})
 for(const [id,ic,label,page] of pages){icon(id,ic,label);$(id).onclick=()=>{stop();temple.open(page)}}
 for(const [i,id] of tabs.entries())$(id).onclick=()=>{zone=i;spot=-1;stop();updateUI();home()}
 icon('tea',Soup,'豆浆摊');icon('tofu',Package,'豆腐铺')
@@ -320,9 +324,9 @@ function draw(now){
  const old=g.bridge,spin=g.angle
  if(hold)g.push(dt*2.4)
  if(!$('restart').open){g.tick(dt);town.observe(g,dt)}
- temple.tick(now);status.tick(now)
+ temple.tick(now,e=>prayers.take(e));status.tick(now)
  if(!overview&&old!==g.bridge)updateUI()
- if(overview){lake.draw(g.time);requestAnimationFrame(draw);return}
+ if(overview){lake.draw(g.time);prayers.tick(now);requestAnimationFrame(draw);return}
  const q=g.market
  decor.update(town,g.time)
  animateMarket(q,g.time)
@@ -399,7 +403,7 @@ function draw(now){
  const x=(1+p.x)*innerWidth/2,y=(1-p.y)*innerHeight/2
  $('action').hidden=east||south||zone===4||x<30||x>innerWidth-30||y<87||y>innerHeight-127||p.z>1
  $('action').style.left=x+'px';$('action').style.top=y+'px'
- render.render(scene,cam);requestAnimationFrame(draw)
+ render.render(scene,cam);prayers.tick(now);requestAnimationFrame(draw)
 }
 ctrl.enabled=false;lake.show(true);updateUI();requestAnimationFrame(draw)
 const guide=intro(town,{onStart:()=>{saveTown();visit(8)}})

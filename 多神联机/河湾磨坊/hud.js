@@ -1,15 +1,18 @@
 import {Coins,Flame,Sun,Trophy,createElement} from 'lucide'
-import {TASKS,HOME} from './god.js'
+import {TASKS,HOME,LEVELS} from './god.js'
 
-// 状态牌：镇财、香火、日子、赛会名次，下面一行是开镇五事的下一件。点它打开土地庙。
-export function hud(town,{open}){
+// 状态牌：镇财、香火、日子、赛会名次、繁华等级，下面是急报或开镇五事的下一件。
+// 有急报时点它拿主意，否则打开土地庙。
+export function hud(town,{open,news}){
  document.body.insertAdjacentHTML('beforeend',`<button id="hud" title="打开土地庙" aria-label="镇子状态，点开土地庙">
  <span class="hRow"><span class="hItem" id="hCash"></span><span class="hItem" id="hIncense"></span><span class="hItem" id="hDay"></span><span class="hItem" id="hFair"></span></span>
- <span class="hBar"><i id="hClock"></i></span><span id="hTask"></span></button>`)
+ <span class="hBar"><i id="hClock"></i></span>
+ <span class="hLevel"><span id="hLevel"></span><span class="hBar"><i id="hGrow"></i></span></span>
+ <span id="hNews"></span><span id="hTask"></span></button>`)
  const $=id=>document.getElementById(id),el=$('hud')
  const slot=(id,ic,label)=>{const s=$(id);s.title=label;s.append(createElement(ic),document.createElement('b'));return s.lastChild}
  const cash=slot('hCash',Coins,'镇财（文）'),incense=slot('hIncense',Flame,'香火'),day=slot('hDay',Sun,'日子'),fair=slot('hFair',Trophy,'距下届赛会 · 当前名次')
- el.onclick=()=>open(town.task?.id==='build'?'works':'folk')
+ el.onclick=()=>town.news?news():open(town.task?.id==='build'?'works':'folk')
  let shownCash=town.cash,rankAt=0,rank='',text={}
  const set=(node,key,value)=>{if(text[key]!==value){text[key]=value;node.textContent=value}}
  function float(n){
@@ -22,12 +25,19 @@ export function hud(town,{open}){
      if(now-rankAt>1000){rankAt=now;rank='第'+town.table().find(r=>r.home).rank}
      set(cash,'cash',town.cash.toLocaleString('zh-CN'))
      set(incense,'incense',String(town.incense))
+     el.title=town.news?'有急报，点开拿主意':'打开土地庙'
      set(day,'day','第'+town.day+'日')
      set(fair,'fair',town.daysToFair+'日后·'+rank)
      $('hClock').style.width=(100*town.clock/town.dayLength).toFixed(1)+'%'
      const t=town.task
      set($('hTask'),'task',town.greeted&&t?'开镇五事 '+(TASKS.indexOf(t)+1)+'/5　'+t.text:'')
-     el.classList.toggle('noTask',!town.greeted||!t)
+     el.classList.toggle('noTask',!town.greeted||!t||!!town.news)
+     const lo=LEVELS[town.level-1][0],hi=town.nextLevel
+     set($('hLevel'),'level','繁华·'+town.levelName+(hi?'':'（满）'))
+     $('hGrow').style.width=(hi?Math.min(100,100*(town.earned-lo)/(hi-lo)):100).toFixed(1)+'%'
+     const n=town.newsCard
+     set($('hNews'),'news',n?'急报·'+n.title+'　点我拿主意（'+Math.ceil(town.news.left)+'秒）':'')
+     el.classList.toggle('hasNews',!!n)
    }
  }
 }

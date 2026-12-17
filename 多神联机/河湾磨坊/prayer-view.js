@@ -1,0 +1,127 @@
+import * as T from 'three'
+import {Sparkles,HandHelping,createElement} from 'lucide'
+import {PRAYERS,villager,item,HOME} from './god.js'
+
+// 祈愿泡泡挂在居民头顶，按相机投影到屏幕上。点开可以亲手去帮，或者花香火施神迹。
+export function prayerView(town,{m,cam,go,visible,burst}){
+ document.body.insertAdjacentHTML('beforeend',`<div id="prayers"></div><div id="pops"></div>
+ <div id="prayPop" hidden><p class="pWho"></p><p class="pText"></p><p class="pHow"></p><div class="pBtns"><button id="prayGo"></button><button id="prayCast"></button></div></div>
+ <dialog id="newsDlg" aria-labelledby="newsTitle"><p class="iStep">急报</p><h2 id="newsTitle"></h2><p id="newsText"></p><div id="newsBtns"></div><p id="newsLeft"></p></dialog>
+ <div id="summary" hidden></div>
+ <dialog id="fairDlg" aria-labelledby="fairTitle"><p class="iStep">赛会揭晓</p><h2 id="fairTitle"></h2><ol id="fairRows"></ol><p id="fairPrize"></p><div class="iBtns"><button id="fairOk">回河湾</button></div></dialog>`)
+ const $=id=>document.getElementById(id),layer=$('prayers'),pops=$('pops'),pop=$('prayPop')
+ const bubbles=new Map(),v=new T.Vector3()
+ let chosen=null
+ icon($('prayGo'),HandHelping,'亲手去帮');
+ const anchor=who=>({porter:m.porter,master:m.master,cook:m.cook,maker:m.maker,ferryman:m.ferryman,runner:m.runner,host:m.host,teaHost:m.teaHost}[who])
+ function screen(who,lift=5.6){
+   const o=anchor(who);if(!o)return null
+   o.getWorldPosition(v);v.y+=lift;v.project(cam)
+   if(v.z>1||Math.abs(v.x)>1.05||Math.abs(v.y)>1.05)return null
+   return [(1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2]
+ }
+ function bubble(p){
+   const d=PRAYERS[p.kind],e=document.createElement('div')
+   e.className='prayer';e.setAttribute('role','button');e.tabIndex=0
+   e.setAttribute('aria-label',villager(d.who).name+'在祈愿：'+d.text)
+   e.innerHTML=`<i class="ring"></i><b>${villager(d.who).name}</b><span>${d.text}</span>`
+   e.onclick=ev=>{ev.stopPropagation();open(p.id)}
+   e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' ')open(p.id)}
+   e.addEventListener('pointerdown',ev=>ev.stopPropagation())
+   layer.append(e);return e
+ }
+ function open(id){
+   const p=town.prayers.find(p=>p.id===id);if(!p)return
+   chosen=id
+   const d=PRAYERS[p.kind],who=villager(d.who)
+   pop.querySelector('.pWho').textContent=who.name+' · '+who.role
+   pop.querySelector('.pText').textContent='“'+d.text+'”'
+   pop.querySelector('.pHow').textContent='亲手：'+d.how+'。好感 +6，香火 +2。'
+   icon($('prayCast'),Sparkles,'神迹·'+d.miracle+'（香火 '+d.cost+'）')
+   pop.hidden=false;place()
+ }
+ function close(){chosen=null;pop.hidden=true}
+ function place(){
+   const b=bubbles.get(chosen);if(!b)return
+   const r=b.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight
+   pop.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px'
+   pop.style.top=(r.bottom+h+12<innerHeight?r.bottom+8:Math.max(8,r.top-h-8))+'px'
+ }
+ $('prayGo').onclick=()=>{const p=town.prayers.find(p=>p.id===chosen);close();if(p)go(PRAYERS[p.kind].go)}
+ $('prayCast').onclick=()=>{
+   const why=town.cast(chosen)
+   if(why)town.say('miss',why);close()
+ }
+ document.addEventListener('pointerdown',e=>{if(chosen&&!pop.contains(e.target))close()})
+ function coin(who,text,cls){
+   const at=screen(who,6.4);if(!at)return
+   const f=document.createElement('span');f.className='pop '+cls;f.textContent=text
+   f.style.left=at[0]+'px';f.style.top=at[1]+'px';pops.append(f)
+   setTimeout(()=>f.remove(),1500)
+ }
+ // 急报
+ const card=()=>town.newsCard
+ function showNews(){
+   const n=card();if(!n)return
+   $('newsTitle').textContent=n.title;$('newsText').textContent=n.text
+   $('newsBtns').replaceChildren(...n.choices.map((c,i)=>{
+     const b=document.createElement('button');b.textContent=c.text;b.disabled=!town.canChoose(i)
+     b.onclick=()=>{const r=town.decide(i);$('newsDlg').close();town.say('story',n.title+'：'+r)};return b
+   }))
+   if(!$('newsDlg').open)$('newsDlg').showModal()
+ }
+ // 每日收账卡
+ let hideAt=0
+ function summary(s){
+   const el=$('summary')
+   el.innerHTML=`<p class="iStep">第 ${s.day} 日收账</p><div class="sGrid">
+   <span><b>${s.income}</b>文进账</span><span><b>${s.answered}</b>件应愿</span><span><b>${s.missed}</b>件落空</span>
+   <span><b>${s.miracles}</b>次神迹</span><span><b>${s.hearts>=0?'+':''}${s.hearts}</b>颗心</span><span><b>${s.level}</b>繁华</span></div>
+   <p class="sNote">今早香火 +${s.incense}。点一下收起。</p>`
+   el.hidden=false;hideAt=performance.now()+9000
+ }
+ $('summary').onclick=()=>$('summary').hidden=true
+ // 赛会揭晓
+ function fair(r){
+   $('fairTitle').textContent='第 '+r.fair+' 届赛会：'+HOME+'第 '+r.rank+' 名'
+   $('fairRows').innerHTML=r.rows.map(x=>`<li class="${x.home?'home':''}"><span>${x.rank}</span><b>${x.name}</b><small>${x.god}</small><em>${x.score}</em></li>`).join('')
+   $('fairPrize').textContent='得'+item(r.prize).name+'，香火 +'+r.incense+'。'+(r.rank===1?'八镇之首，河湾的名声传开了！':r.rank<=3?'差一点就是魁首。':'下一届再争。')
+   if(!$('fairDlg').open)$('fairDlg').showModal()
+ }
+ $('fairOk').onclick=()=>$('fairDlg').close()
+ return {
+   showNews,
+   // 只处理泡泡要用的事件，其余留给提示条。
+   take(e){
+     if(e.type==='coin'){coin(e.who,e.text+'文','gain');return true}
+     if(e.type==='miracle'||e.type==='answer'){
+       const o=anchor(e.who)
+       if(o&&burst){o.getWorldPosition(v);v.y+=3;burst(v.clone(),e.type==='miracle'?0xb07cff:0xffd36b)}
+       if(e.type==='miracle')coin(e.who,e.text,'magic')
+       return false
+     }
+     if(e.type==='summary'){summary(e.summary);return true}
+     if(e.type==='fair'){fair(e.results);return false}
+     if(e.type==='news'){return false}
+     return false
+   },
+   tick(now){
+     const show=visible()
+     for(const [id,b] of bubbles)if(!town.prayers.some(p=>p.id===id)){b.remove();bubbles.delete(id);if(chosen===id)close()}
+     for(const p of town.prayers){
+       const b=bubbles.get(p.id)||bubbles.set(p.id,bubble(p)).get(p.id)
+       const at=show&&screen(PRAYERS[p.kind].who)
+       b.hidden=!at
+       if(at){b.style.transform=`translate(${at[0]}px,${at[1]}px) translate(-50%,-100%)`;b.style.setProperty('--left',Math.max(0,p.left/p.total))}
+       b.classList.toggle('urgent',p.left<4);b.classList.toggle('cast',!!p.cast)
+     }
+     if(chosen){$('prayCast').disabled=town.incense<PRAYERS[town.prayers.find(p=>p.id===chosen)?.kind]?.cost;place()}
+     if($('newsDlg').open){
+       if(!card())$('newsDlg').close()
+       else $('newsLeft').textContent='还有 '+Math.ceil(town.news.left)+' 秒，不拿主意就按第二项办。'
+     }
+     if(!$('summary').hidden&&now>hideAt)$('summary').hidden=true
+   }
+ }
+}
+function icon(el,ic,label){el.replaceChildren(createElement(ic),label)}

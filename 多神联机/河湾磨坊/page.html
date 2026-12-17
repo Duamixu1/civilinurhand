@@ -204,6 +204,50 @@ footer,#mapbar{bottom:var(--bottom)}
 @media(max-height:550px){#hud{top:calc(var(--top) + 52px);padding:5px 9px 6px;gap:3px}.hItem{font-size:13px}#hCash{font-size:14px}#hTask{font-size:12px}#toasts{left:auto;right:var(--right);transform:none;top:calc(var(--top) + 54px);align-items:flex-end;max-width:46vw}}
 @media(max-width:365px){.hRow{gap:8px}.hItem{font-size:13px}}
 @media(max-height:550px) and (max-width:779px){#hud{top:calc(var(--top) + 92px)}}
+
+#prayers,#pops{position:fixed;inset:0;pointer-events:none;z-index:4}
+.prayer{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;background:#fffdf2f7;border:2px solid #e0a53e;border-radius:10px;padding:4px 9px 5px 26px;box-shadow:0 4px 14px #2a1b0640;font-size:13px;line-height:1.3;max-width:150px;text-align:center;animation:pIn .35s ease-out}
+.prayer:after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-top-color:#e0a53e;border-bottom:0}
+.prayer b{font-size:12px;color:#ae3926}.prayer span{color:#2b3d35}
+.prayer .ring{position:absolute;left:5px;top:50%;margin-top:-8px;width:16px;height:16px;border-radius:50%;background:conic-gradient(#e0a53e calc(var(--left,1)*360deg),#eadfc4 0)}
+.prayer.urgent{border-color:#c43b24;animation:pShake .4s infinite}.prayer.urgent:after{border-top-color:#c43b24}.prayer.urgent .ring{background:conic-gradient(#c43b24 calc(var(--left,1)*360deg),#f1d2c8 0)}
+.prayer.cast{opacity:.6}
+.prayer[hidden]{display:none}
+@keyframes pIn{from{opacity:0;margin-top:10px}to{opacity:1;margin-top:0}}
+@keyframes pShake{0%,100%{margin-left:0}25%{margin-left:-2px}75%{margin-left:2px}}
+#prayPop{position:fixed;z-index:6;width:min(290px,92vw);background:#fffdf2;border:1px solid #d9c9a0;border-radius:10px;box-shadow:0 10px 34px #0b2a2c55;padding:12px 14px}
+#prayPop[hidden]{display:none}
+#prayPop p{margin:0 0 6px;font-size:14px;line-height:1.5}.pWho{font-weight:bold;color:#ae3926}.pText{font-size:16px!important}.pHow{color:#5f6f63;font-size:13px!important}
+.pBtns{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.pBtns button{border-radius:7px;padding:9px 12px;font-weight:bold;justify-content:flex-start;min-height:40px}
+#prayCast{background:#6b3fa0;color:#fff4ff}#prayCast:disabled{background:#cfc6d8;color:#555}
+.pop{position:absolute;transform:translate(-50%,-100%);font:bold 16px system-ui;pointer-events:none;animation:popUp 1.4s ease-out forwards;text-shadow:0 1px 0 #fff,0 0 6px #fff}
+.pop.gain{color:#b47812}.pop.magic{color:#7a3fc0;font-size:18px}
+@keyframes popUp{from{opacity:1;margin-top:0}to{opacity:0;margin-top:-46px}}
+#newsDlg,#fairDlg{color:#1b473d;background:#fffdf2;border-radius:12px;border:1px solid #d9c9a0;box-shadow:0 14px 60px #0b2a2c66;width:min(440px,92vw);padding:22px 24px 18px}
+#newsDlg::backdrop,#fairDlg::backdrop{background:#0f2c2c77}
+#newsDlg h2,#fairDlg h2{margin:4px 0 10px;font-size:23px}
+#newsText{line-height:1.7;margin:0 0 14px}
+#newsBtns{display:flex;flex-direction:column;gap:8px}
+#newsBtns button{border-radius:8px;padding:11px 14px;font-weight:bold;justify-content:flex-start}
+#newsBtns button:first-child:not(:disabled){background:#164b40;color:#fff9db}
+#newsLeft{margin:10px 0 0;font:12px system-ui;color:#8a6a4a}
+#fairRows{list-style:none;padding:0;margin:0}
+#fairRows li{display:grid;grid-template-columns:28px 1fr auto auto;gap:8px;align-items:center;padding:5px 8px;border-radius:5px}
+#fairRows li:nth-child(odd){background:#f6f1df}#fairRows .home{background:#ffe7c4!important;outline:1px solid #e0a53e}
+#fairRows span{font-weight:900;color:#ae3926;text-align:center}#fairRows small{font:12px system-ui;color:#6b6b5b}#fairRows em{font-style:normal;font-weight:bold}
+#fairRows li:first-child span:before{content:"魁 "}
+#fairPrize{margin:12px 0 0}
+#summary{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;background:#fffdf2f8;border:1px solid #d9c9a0;border-radius:12px;box-shadow:0 14px 50px #0b2a2c55;padding:16px 20px;width:min(360px,90vw);cursor:pointer;animation:pIn .4s ease-out}
+#summary[hidden]{display:none}
+.sGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.sGrid span{display:flex;flex-direction:column;align-items:center;font-size:12px;color:#5f6f63;background:#f6efd8;border-radius:7px;padding:6px 4px}
+.sGrid b{font-size:20px;color:#1b473d}
+.sNote{margin:0;font-size:12px;color:#8a6a4a;text-align:center}
+.hLevel{display:flex;align-items:center;gap:8px;font:bold 12px system-ui;color:#6b4a2a;white-space:nowrap}.hLevel .hBar{flex:1;min-width:60px}.hLevel .hBar i{background:#c43b24}
+#hNews{display:none;font-size:13px;font-weight:bold;color:#fff;background:#c43b24;border-radius:5px;padding:3px 7px;white-space:normal;animation:pShake 1s infinite}
+#hud.hasNews #hNews{display:block}
+.toast.answer{background:#2f6b4fee}.toast.miss{background:#6d5a4aee}.toast.level{background:#c9861aee;font-size:16px}.toast.news{background:#c43b24ee}.toast.miracle{background:#6b3fa0ee}.toast.decided{background:#fffdf2f5;color:#1b473d;border:1px solid #d9c9a0;font-weight:normal}
 </style>
 <body><canvas></canvas><header><small>掌 上 文 明</small><h1>河湾磨坊</h1></header><nav><button id="sound" title="开启声音"></button><button id="home" title="视角回正"></button><button id="reset" title="重新开始"></button></nav><div id="story"></div><footer><button id="palm" title="按住借手，松开收手"></button><button id="build" title="从一侧桥头划到另一侧，或点此铺桥"></button><button id="enter" title="进出磨坊"></button></footer><button id="action"></button><div id="veil"></div><button id="backLake" title="回到西湖"></button>
 <div id="lakeUI"><div id="locale"></div><div id="pins" hidden></div><div id="zoom"></div><div id="mapbar"></div>
