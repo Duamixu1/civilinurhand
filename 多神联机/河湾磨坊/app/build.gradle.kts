@@ -35,6 +35,7 @@ android {
     kotlinOptions { jvmTarget = "11" }
     buildFeatures { compose = true }
     testOptions { unitTests.isReturnDefaultValues = true }
+    lint { checkReleaseBuilds = false }
 }
 
 

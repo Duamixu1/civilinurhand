@@ -33,3 +33,6 @@ keystore.properties
 !多神联机/河湾磨坊/proof/八区1280.png
 !多神联机/河湾磨坊/proof/泛舟1280.png
 !多神联机/河湾磨坊/proof/PICO八区.png
+.vibelab/
+.gradle/
+/build/
