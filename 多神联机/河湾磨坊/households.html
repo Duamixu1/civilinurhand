@@ -224,13 +224,106 @@ body.shopping > :not(canvas,#shopOverlay,#gripNote){display:none!important}
 #guestSpeech:not(:empty){font-size:18px;font-weight:bold;margin:10px 0}
 #guestPast:not(:empty){border-left:2px solid #b78d55;margin:9px 0;padding-left:9px}
 #encounter #guestFoot{font-size:13px;color:#705633}
-#encounter section:last-child{flex-wrap:wrap;gap:5px;justify-content:end;margin-top:10px}
+#guestAnswers{display:grid;gap:5px;margin-top:8px}#guestAnswers:empty{display:none}#encounter section:last-child{flex-wrap:wrap;gap:5px;justify-content:end;margin-top:10px}
 #encounter button,#families #introduce{padding:8px 9px;background:#fff8e4;color:#153f35;border:1px solid #b28d59;min-height:42px;border-radius:4px}
 #encounter #guestTalk{color:#fff8e4;background:var(--dye)}
 #families #introduce{position:fixed;left:var(--left);top:calc(var(--top) + 108px);pointer-events:auto}
 body:has(#encounter[open]) #families{visibility:hidden}
 </style>
-<dialog id="encounter" aria-labelledby="guestName"><section><span id="guestFace"></span><div><b id="guestName"></b><small id="guestRank"></small></div></section><b id="guestTitle"></b><div id="guestBio"></div><div id="guestSpeech"></div><div id="guestPast"></div><small id="guestFoot"></small><section><button hidden id="guestFeed">留饭 · 1香</button><button id="guestBye"></button><button id="guestTalk"></button></section></dialog>
+<dialog id="encounter" aria-labelledby="guestName"><section><span id="guestFace"></span><div><b id="guestName"></b><small id="guestRank"></small></div></section><b id="guestTitle"></b><div id="guestBio"></div><div id="guestSpeech"></div><div id="guestPast"></div><div id="guestAnswers"></div><small id="guestFoot"></small><section><button hidden id="guestFeed">留饭 · 1香</button><button id="guestBye"></button><button id="guestTalk"></button></section></dialog>
+<style>
+#templeDlg{color:#1b473d;background:#fffdf2;padding:0;border-radius:10px;border:1px solid #52655540;box-shadow:0 10px 50px #102e3147;width:min(560px,94vw);max-height:min(720px,88vh);display:none;flex-direction:column;overflow:hidden}
+#templeDlg[open]{display:flex}
+#templeDlg small{display:inline;margin:0;font:12px system-ui}#templeDlg .items small{display:block}#templeDlg small:before{content:none}
+#templeDlg::backdrop{background:#112c2f5c}
+.tTop{display:flex;justify-content:space-between;align-items:flex-start;padding:16px 18px 6px;background:#f6edd2}
+.tTop h2{margin:0;font-size:22px}.tTop p{margin:4px 0 0;font:bold 13px system-ui;color:#6b4a2a}
+#templeClose{border-radius:50%;min-width:38px;min-height:38px;padding:6px;font-size:16px}
+.tTabs{display:flex;gap:4px;padding:6px 14px 0;background:#f6edd2;border-bottom:1px solid #d9c9a0}
+.tTabs button{border-radius:6px 6px 0 0;box-shadow:none;border:0;background:transparent;font-weight:bold;padding:8px 14px;min-height:38px}
+.tTabs [aria-selected=true]{background:#fffdf2;color:#ae3926}
+#templeBody{overflow:auto;padding:10px 16px 18px;font-size:15px;line-height:1.55;user-select:text}
+#templeBody h3{font-size:16px;margin:14px 0 6px}
+#templeBody ul,#templeBody ol{list-style:none;margin:0;padding:0}
+.wish{margin:4px 0 10px;padding:7px 10px;background:#f3ead0;border-radius:6px;font-size:14px}
+#templeBody .folk li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px dashed #d8ccaa}
+#templeBody .folk .who span{margin-left:8px;font-size:13px;color:#5f6f63}
+#templeBody .folk .hearts{color:#c43b24;letter-spacing:1px;text-align:right}
+#templeBody .folk .bar{grid-column:1/3;height:4px;background:#ebe2c6;border-radius:2px;overflow:hidden}#templeBody .folk .bar i{display:block;height:100%;background:#d77a5b}
+#templeBody .folk .line{grid-column:1/3;margin:2px 0;font-size:14px;color:#3d5249}
+#templeBody .folk .meta{font:12px system-ui;color:#7a7f70;align-self:center}
+#templeBody .folk .give{border-radius:6px;padding:6px 14px;min-height:34px;font-weight:bold;background:#164b40;color:#fff9db;justify-self:end}
+#templeBody .folk .give:disabled{background:#d9d4c2;color:#566}
+.pick{grid-column:1/3;display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#f6f0dc;border-radius:6px}
+.pick button{border-radius:5px;padding:5px 9px;min-height:32px;font-size:14px;gap:4px}
+.pick small{font:11px system-ui;color:#777}.pick i{font-style:normal;font:bold 11px system-ui;color:#fff;background:#c43b24;border-radius:3px;padding:0 4px}
+.r2{border-color:#6fb3a8!important}.r3{border-color:#e7a54e!important;background:#fff4dc!important}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.items li{border:1px solid #d6cfb6;border-radius:6px;padding:7px 9px;background:white}.items small{display:block;font:12px system-ui;color:#6c6c5c}.items p{margin:3px 0 0;font-size:13px}
+.items li img{float:left;width:46px;height:46px;margin:-2px 8px 0 -4px}.book img{width:24px;height:24px;vertical-align:-7px;margin:-2px 3px -2px -5px}
+.courtLink{display:flex;align-items:center;gap:10px;margin:4px 0 10px}.courtLink button{border-radius:8px;padding:8px 14px;background:#164b40;color:#fff9db;font-weight:bold}.courtLink small{font:12px system-ui;color:#6c6c5c}
+.book{display:flex;flex-wrap:wrap;gap:5px}.book li{border:1px solid #d6cfb6;border-radius:4px;padding:2px 8px;font-size:13px;background:white}.book .unknown{color:#aaa;background:#f3f0e4}
+.empty{color:#888}
+.score{font-size:14px}
+.rank li{display:grid;grid-template-columns:28px 1fr auto auto;gap:8px;align-items:center;padding:6px 8px;border-radius:5px}
+.rank li:nth-child(odd){background:#f6f1df}.rank .home{background:#ffe7c4!important;outline:1px solid #e7a54e}
+.rank span{font-weight:900;color:#ae3926;text-align:center}.rank small{font:12px system-ui;color:#6b6b5b}.rank em{font-style:normal;font-weight:bold}
+#toasts{position:fixed;top:calc(var(--top) + 54px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:9;width:max-content;max-width:92vw}
+.toast{background:#173f35ee;color:#fff7dc;padding:6px 14px;border-radius:6px;font-size:14px;font-weight:bold;box-shadow:0 4px 14px #0a201a40;transition:opacity .5s,transform .5s;text-align:center}
+.toast.gift{background:#8a5a1cee}.toast.story{background:#fffdf2f5;color:#1b473d;border:1px solid #d9c9a0;font-weight:normal}.toast.fair,.toast.build{background:#ae3926ee}
+.toast.out{opacity:0;transform:translateY(-6px)}
+.in #hud{background:#1d3a32e8;color:#fff3d4}.in #hCash{color:#ffd98a}.in #hTask{color:#ffe7b5}
+#introText p{margin:0 0 10px;line-height:1.75;font-size:16px}
+.iStep{margin:0;font:bold 12px system-ui;color:#ae3926;letter-spacing:1px}
+.iBtns{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+/* 居民：列表、档案、近景对话 */
+#templeDlg .folk li{grid-template-columns:1fr auto;align-items:center}
+#templeBody .folk .see{display:flex;align-items:center;gap:10px;background:none;border:0;box-shadow:none;padding:0;min-height:0;justify-content:flex-start;text-align:left;font-weight:normal;color:inherit}
+#templeBody .folk .see img{width:58px;height:58px;border-radius:50%;background:#e4efdc;flex:none}#templeBody .folk .see .who{display:flex;flex-direction:column}#templeBody .folk .see .who b{font-size:16px}#templeBody .folk .see .who span{margin:0}
+#templeBody .folk .hearts small{display:block!important;color:#7a6a4a;letter-spacing:0;font-size:12px}
+#templeBody .folk .line.worry{color:#a5432c}#templeBody .folk li.away .see img{filter:grayscale(1)}
+.acts{grid-column:1/3;display:flex;gap:8px;justify-content:flex-end}
+#templeBody .acts button{border-radius:6px;padding:6px 14px;min-height:34px;font-weight:bold;font-size:14px}.acts .chat{background:#fff4dc;border:1px solid #e0a53e}
+#templeBody .acts .give{background:#164b40;color:#fff9db}#templeBody .acts .give:disabled{background:#d9d4c2;color:#566}
+.gifts{grid-column:1/3;display:flex;flex-wrap:wrap;gap:6px;padding:8px;margin:4px 0;background:#f6f0dc;border-radius:6px}
+.gifts button{border-radius:6px;padding:3px 9px 3px 4px;min-height:38px;font-size:14px;gap:4px}.gifts img{width:30px;height:30px}
+.gifts i{font:bold 11px system-ui;color:#fff;background:#c43b24;border-radius:3px;padding:0 4px}.gifts i.mlike{background:#3c8a5a}.gifts i.mdislike{background:#8a8272}
+.wish.callout{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#ffe7c4}.wish.callout.worry{background:#f8dcd0}.wish.callout button{flex:none;border-radius:6px;padding:6px 12px;min-height:34px;font-size:13px;font-weight:bold;background:#164b40;color:#fff9db}
+#templeBody .back{border:0;box-shadow:none;background:none;padding:2px 0 8px;min-height:0;font-size:14px;color:#2a6b58;font-weight:bold}
+#templeBody .card{display:flex;gap:14px;align-items:center;background:#eaf2df;border-radius:10px;padding:8px 14px 8px 8px}.card img{width:116px;height:116px;flex:none}
+#templeBody .card h3{margin:0 0 2px;font-size:22px}#templeDlg .card h3 small{margin-left:8px;font-size:13px;color:#5f6f63;font-weight:normal}
+.facts{margin:0;font-size:13px;color:#4d6054}.moodNow{margin:4px 0 0;font-size:14px;color:#ae3926}
+.bond{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin:10px 0 8px}.bond .hearts{color:#c43b24;letter-spacing:1px}.bond span{font-size:13px;color:#6b6b5b;margin-left:auto}.bond .bar{flex:1 0 100%;height:6px;background:#ebe2c6;border-radius:3px;overflow:hidden}.bond .bar i{display:block;height:100%;background:#d77a5b}.bond p{flex:1 0 100%;margin:2px 0 0;font-size:13px;color:#5f6f63}
+.bio{margin:10px 0;line-height:1.75}
+.taste{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;font-size:14px}.taste dt{color:#6b6b5b}.taste dd{margin:0;display:flex;flex-wrap:wrap;gap:5px}.taste i{font-style:normal;background:#f3ead0;border-radius:4px;padding:0 8px}.taste .q{color:#aaa}
+#templeBody .story li{padding:7px 0 7px 12px;border-left:3px solid #e0a53e;margin:0 0 6px;line-height:1.7}#templeBody .story b{display:block;font-size:12px;color:#ae3926}#templeBody .story .lock{border-color:#e0dac6;color:#999}#templeBody .story .lock b{color:#999}
+.diary li{font-size:14px;padding:3px 0}#templeDlg .diary small{display:inline-block;min-width:64px;color:#8a7a5a}
+#murmurs{position:fixed;inset:0;pointer-events:none;z-index:4}
+.murmur{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;background:#fffdf2f7;border:2px solid #e0849a;color:#b8446a;border-radius:14px;min-width:38px;text-align:center;padding:0 8px 7px;font:bold 20px/18px system-ui;box-shadow:0 3px 10px #2a1b0640}
+.murmur:after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-top-color:#e0849a;border-bottom:0}.murmur[hidden]{display:none}
+#knock{position:fixed;left:var(--left);bottom:calc(var(--bottom,16px) + 150px);z-index:4;background:#b8446a;color:#fff;border-radius:999px;padding:8px 15px;font-weight:bold;font-size:14px;cursor:pointer;box-shadow:0 4px 14px #0a201a40;animation:pIn .4s ease-out;max-width:calc(100vw - 2*var(--left) - 176px)}#knock[hidden]{display:none}
+.onLake #knock,.cine #knock,.cine #murmurs{visibility:hidden}
+@media(max-height:550px){#knock{bottom:calc(var(--bottom,16px) + 116px)}}
+body.inTalk>*:not(#talk):not(canvas):not(dialog):not(script):not(style){visibility:hidden!important}
+#talk{position:fixed;inset:0;z-index:22;cursor:pointer;color:#1b473d;user-select:none;-webkit-user-select:none}#talk[hidden]{display:none}
+#talkFade{position:absolute;inset:0;background:#fdf6e4;opacity:0;transition:opacity .22s;pointer-events:none}#talkFade.on{opacity:1}
+#talkCard{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));width:min(680px,calc(100vw - 24px));background:#fffdf2f7;border:1px solid #d9c9a0;border-radius:16px;box-shadow:0 12px 40px #0b2a2c45;padding:14px 20px 12px;min-height:150px;display:flex;flex-direction:column}
+#talkCard[hidden],#talkSkip[hidden]{display:none}
+.kTop{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}#talkName{font-size:20px;color:#ae3926}#talkRole{font-size:13px;color:#5f6f63}#talkHearts{font-style:normal;font-size:13px;color:#c43b24}#talkCard #talkTitle{margin:0 0 0 auto;font:bold 12px system-ui;color:#8a6a4a}#talkCard small:before{content:none}
+#talkText{flex:1;margin:8px 0 8px;font-size:18px;line-height:1.75;min-height:63px}#talkText.note{font-size:15px;color:#a5432c}
+#talkReplies{display:flex;flex-wrap:wrap;gap:8px}#talkReplies button{flex:1 1 180px;border-radius:10px;padding:10px 14px;font-weight:bold;font-size:15px;background:#fff4dc;border:1px solid #e0a53e}
+.kNext{display:flex;justify-content:space-between;align-items:center;min-height:0}#talkGain{color:#c43b24;font-weight:bold}#talkNext{border-radius:10px;padding:8px 18px;min-height:40px;font-weight:bold;background:#164b40;color:#fff9db}#talkNext[hidden]{display:none}
+#talkSkip{position:absolute;right:var(--right,16px);top:var(--top,14px);border-radius:16px;padding:6px 16px;min-height:0;font-size:14px;background:#fffdf2cc}
+@media(max-height:550px){#talkCard{min-height:0;padding:9px 16px 8px;bottom:8px}#talkText{font-size:16px;line-height:1.5;min-height:48px;margin:4px 0}#talkReplies button{padding:6px 12px;min-height:36px}#talkNext{min-height:34px;padding:5px 16px}}
+#inviteDlg{color:#1b473d;background:#fffdf2;border-radius:12px;border:1px solid #d9c9a0;box-shadow:0 14px 60px #0b2a2c66;width:min(620px,94vw);padding:20px 22px 16px;max-height:90vh}#inviteDlg::backdrop{background:#0f2c2c77}
+#inviteDlg h2{margin:4px 0 8px;font-size:23px}#inviteDlg>p{margin:0 0 12px;line-height:1.6}
+#inviteRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.iv{background:#f4f1de;border-radius:10px;padding:10px 14px 14px;display:flex;flex-direction:column;align-items:center;text-align:center}.iv img{width:120px;height:120px}.iv b{font-size:19px}.iv p{margin:6px 0;font-size:14px;line-height:1.6;text-align:left}.iv small{margin:0!important;font:12px system-ui!important;color:#5f6f63}.iv small:before{content:none!important}
+.iv .perk{color:#2a6b58;font-weight:bold;margin-top:auto}.iv button{border-radius:8px;padding:9px 18px;font-weight:bold;background:#164b40;color:#fff9db;margin-top:6px}
+@media(max-width:560px){#inviteRows{grid-template-columns:1fr}.iv{display:grid;grid-template-columns:84px 1fr;text-align:left;column-gap:10px;align-items:center}.iv img{width:84px;height:84px;grid-row:1/3}.iv b{align-self:end}.iv small{align-self:start}.iv p,.iv button{grid-column:1/3}.card img{width:88px;height:88px}}
+
+#templeDlg #townLedger{font-size:13px;margin:4px 0 8px}#templeDlg .tTop{padding:12px 16px}.riverFour{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}.riverFour button svg{width:26px;height:26px;vertical-align:middle;margin-right:3px}.riverFour button{font-size:14px;min-height:36px;padding:5px 9px}#templeDlg button{white-space:normal}#templeDlg [hidden],#talk[hidden]{display:none!important}
+</style>
 <section id="families"><button hidden id="introduce">居民小传</button>
  <div id="labels"></div>
  <button hidden class="riverAid" title="按住河面或横划搭桥，送豆赶早有赏">搭桥</button>
@@ -239,7 +332,7 @@ body:has(#encounter[open]) #families{visibility:hidden}
  <div id="fairHeader"><button id="skipDawn">自由游玩</button><button id="journalOpen" aria-label="河湾志">河湾志</button><span id="fairClock"></span></div>
 
  <div id="fairControls"><button id="fairSpeed" title="切换时间速度">1×</button><button id="freeze">暂停</button><button class="deep" id="audit">账簿</button></div>
- <div id="fairTools"><button id="dayOpen" aria-haspopup="dialog">今日</button><button id="folkLake">西湖</button><button id="courtOpen" hidden>小院</button><button id="townView">全景</button><button id="showPeople" aria-controls="portraits" aria-expanded="false" hidden>人物</button><button id="showTrade" aria-controls="tradeTools" aria-expanded="false" hidden>经营</button><div id="tradeTools" hidden><button id="raisePay">磨坊赶工</button><button id="workshop">进磨坊</button><button id="orderBook">订单</button><button id="worksOpen">营造</button><button id="goShops">逛街</button></div></div>
+ <div id="fairTools"><button id="dayOpen" aria-haspopup="dialog">今日</button><button id="visitTown" hidden>街坊</button><button id="folkLake">西湖</button><button id="courtOpen" hidden>小院</button><button id="townView">全景</button><button id="showPeople" aria-controls="portraits" aria-expanded="false" hidden>人物</button><button id="showTrade" aria-controls="tradeTools" aria-expanded="false" hidden>经营</button><div id="tradeTools" hidden><button id="raisePay">磨坊赶工</button><button id="workshop">进磨坊</button><button id="orderBook">订单</button><button id="worksOpen">营造</button><button id="goShops">逛街</button></div></div>
  <button hidden id="invoke" class="deep">借香火</button><div id="fairNews"><span id="voice"></span><span id="wish"></span></div><div id="portraits"></div>
 </section>
 <style>

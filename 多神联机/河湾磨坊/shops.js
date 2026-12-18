@@ -68,7 +68,7 @@ export class Shops{
      }else r.receive(i,true)
      r.journey.note(food[i]+' · '+route)
      this.nextFire[i]=(f.day-1)*180+f.time*180/32+12
-     this.made[i]++;this.stage[i]=0;r.shrine.delivery(f,i,route)
+     r.district.shop(i);this.made[i]++;this.stage[i]=0;r.shrine.delivery(f,i,route)
    }else{
      if(!this.stage[i]){
        const cost=this.cost(f)
@@ -88,7 +88,8 @@ export class Shops{
  trade(r,i,served,landed){
    const f=r.f
    if(served&&this.counter[i]){
-     const price=this.price(i)
+     const price=r.district.gone[i?"teaHost":"host"]?Math.ceil(this.price(i)/2):this.price(i)
+     r.district.shop(i+4)
      this.counter[i]--;this.sold[i]++;r.sale(price)
      this.last=buyer[i]+'卖出'+food[i]+'，收 '+price+' 文'
      if(this.paidDay!==f.day){

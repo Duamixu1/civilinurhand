@@ -53,6 +53,7 @@ export class Shrine{
  blessed=0
  prayed=[0,0,0]
  days=blank()
+ extra=blank()
  cells=blank()
  turns=blank()
  request(f){
@@ -75,6 +76,7 @@ export class Shrine{
  answer(f,j){
    if(this.prayed[j]===f.day)return
    this.prayed[j]=f.day
+   f.river.district.aid(j)
    const miracle=this.blessed===j+1
    this.incense=miracle?this.incense-2:Math.min(9,this.incense+1+SETS.filter(s=>this.hasSet(s.id)).length)
    f.river.journey.note((miracle?'借香火 · ':'亲手 · ')+['搭桥送豆','给'+(f.guest?.name||'街坊')+'留饭','托篓卸货'][j])
@@ -106,12 +108,12 @@ export class Shrine{
    return ''
  }
  get court(){return this.cells.flatMap((c,i)=>c?[{id:ITEMS[i].id,x:(c-1)%7,z:Math.floor((c-1)/7),r:this.turns[i]}]:[])}
- get items(){return Object.fromEntries(ITEMS.flatMap(({id},i)=>this.days[i]&&!this.cells[i]?[[id,1]]:[]))}
+ get items(){return Object.fromEntries(ITEMS.flatMap(({id},i)=>this.days[i]&&1+this.extra[i]>Number(!!this.cells[i])?[[id,1+this.extra[i]-Number(!!this.cells[i])]]:[]))}
  get seen(){return Object.fromEntries(ITEMS.map(({id},i)=>[id,!!this.days[i]]))}
  hasSet(id){return SETS.find(s=>s.id===id).items.every(k=>this.cells[slot(k)])}
  free(x,z){return x>=0&&z>=0&&x<7&&z<7&&!(z===0&&x>=2&&x<=4)&&!this.cells.includes(1+x+7*z)}
  place(id,x,z){
-   if(!this.items[id]||!this.free(x,z))return '请选一块空石板'
+   if(this.cells[slot(id)]||!this.items[id]||!this.free(x,z))return '请选一块空石板'
    this.cells[slot(id)]=1+x+7*z
    return ''
  }
@@ -124,6 +126,10 @@ export class Shrine{
    for(const [k,n] of Object.entries({prayed:1e9,days:1e9,cells:49,turns:3})){
      if(v[k]?.length!==s[k].length||!v[k].every(a=>Number.isInteger(a)&&a>=0&&a<=n))throw Error('供桌记录异常')
      s[k]=v[k]
+   }
+   if(v.extra!=null){
+     if(v.extra.length!==s.extra.length||!v.extra.every((n,i)=>Number.isSafeInteger(n)&&n>=-1&&(!n||s.days[i])&&!(n<0&&s.cells[i])))throw Error('供桌数量异常')
+     s.extra=v.extra
    }
    if(v.mealsFor!=null){
      if(v.mealsFor.length!==4||!v.mealsFor.every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('留饭记录异常')

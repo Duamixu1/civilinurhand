@@ -9,6 +9,7 @@ import {models} from './art.mjs'
 import {Mill} from './play.js'
 import {Morning} from './morning.js'
 import {orderView} from './order-view.js'
+import {KEY as formerTownKey} from './god.js'
 import {River,riverKey} from './river.js'
 import {actors,sceneTime} from './folk-motion.js'
 import {riverProps} from './river-art.mjs'
@@ -111,6 +112,9 @@ try{
    const place=JSON.parse(raw).place
    if(typeof place==='string'&&/^(folk|mill|shop[0-5]|view[0-3]:-1|view2:[01]|view3:[0-3])$/.test(place))resumePlace=place
  }else river.story.begin()
+ if(!raw||!JSON.parse(raw).meta.district){
+   try{river.district.inherit(JSON.parse(localStorage.getItem(formerTownKey)))}catch{ /* Leave incompatible standalone saves intact. */ }
+ }
 }catch{canSave=false;river.story.begin()}
 function persist(){
  if(front||!canSave||(!existing&&(overview||g.day)))return
@@ -175,7 +179,7 @@ function drawAids(){
    charm.style.top=(bottom-8)+'px'
  }
  $('courtOpen').hidden=river.shrine.lastGift<0
- $('courtOpen').textContent=river.shrine.days.some((n,i)=>n&&!river.shrine.cells[i])?'小院 · 礼':'小院'
+ $('courtOpen').textContent=Object.keys(river.shrine.items).length>0?'小院 · 礼':'小院'
  if(prayer&&!paused) $('voice').textContent=prayer.name+'「'+prayer.words+'」'+['按住断桥','推一圈磨','上拖货篓'][gate]+(river.shrine.incense<9?'，得香火':'')
 
  const next=$('firstShop')
@@ -363,6 +367,20 @@ function drawWorks(day,now){
  }
 }
 let visiting=-1
+import {folkView as townsfolkView} from './townsfolk-view.js'
+import {templeModel,shrineUI} from './temple.js'
+// A restart replaces the entire River. Dialog callbacks must follow the live save.
+const district=new Proxy({},{
+ get:(_,k)=>{const d=river.district,x=d[k];return typeof x==='function'?x.bind(d):x},
+ set:(_,k,x)=>{river.district[k]=x;return true}
+})
+const streetFree=()=>!!families&&!paused&&!front&&!overview&&!garden?.on&&project<0&&visitor<0&&
+ !river.story.first(families)&&!document.hidden&&!document.querySelector('dialog[open]')&&!owner&&!grip.active
+const callers=townsfolkView(district,{m,scene,cam,visible:streetFree,free:streetFree,onStart:()=>{stop();foldStreet()},onChange:persist})
+callers.shrine=templeModel()
+const temple=shrineUI(district,{onChange:persist,face:callers.face,onTalk:callers.talk,onInvite:callers.invite,
+ onGift:callers.thank,onLocal:i=>seeGuest(i),onCourt:()=>$('courtOpen').click()})
+$('visitTown').onclick=()=>{stop();foldStreet();temple.open('folk')}
 const fairUI=folkView(()=>families,focusPerson,persist,i=>{visiting=i;selected=i;home()})
 $('skipDawn').onclick=()=>{
  if(river.f.day===1&&river.f.time<2.7&&!river.story.bridge)river.story.started=false
@@ -417,6 +435,18 @@ function seeGuest(i,g=-1){
  $('guestBio').textContent=gift?'':p.bio
  $('guestSpeech').textContent=gift?'「'+s.words(i,s.lineId[g])+'」':p.quote?'「'+p.quote+'」':''
  $('guestPast').textContent=gift?'':[...p.history.filter(x=>x!==p.quote),p.last].filter(Boolean).join('\n')
+ const buttons=$('guestAnswers')
+ buttons.replaceChildren()
+ if(!gift&&p.today&&s.heard[i]&&river.district.replyDay?.[i]!==families.day){
+   for(const [choice,answer] of river.district.options(i)){
+     const b=document.createElement('button')
+     b.textContent=choice
+     b.onclick=()=>{if(river.district.answer(i,choice,answer)){persist();seeGuest(i)}}
+     buttons.append(b)
+   }
+ }else if(!gift&&river.district.answers?.[i]){
+   $('guestSpeech').textContent=river.district.answers[i]
+ }
  $('guestFeed').hidden=gift||!s.canFeed(families,i)
  $('guestTalk').hidden=!gift&&p.today
  $('guestTalk').textContent=gift?'听听近况':'陪'+p.name+'聊聊'
@@ -1069,6 +1099,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEve
 function draw(now){
  monitor(now,render.info.render.calls,front||overview?'西湖':families?'河湾':shop>=0?shops[shop]:'街区')
  const dt=Math.max(0,Math.min(.07,(now-last)*.001));last=now
+ if(callers.live){callers.render(render,now);requestAnimationFrame(draw);return}
  if(garden?.on){garden.render(render,now);requestAnimationFrame(draw);return}
  if(front){lakeTime+=dt;lake.draw(lakeTime,0);requestAnimationFrame(draw);return}
  dawnFog.visible=!!families&&river.story.started&&families.time<3
@@ -1087,9 +1118,15 @@ function draw(now){
  const old=g.bridge,spin=g.angle
  const day=g.day
  if(families){
-   checkVisitor()
+   $('visitTown').hidden=river.story.stage(families)<1
+   const townLabel=district.invite||district.leaving?'街坊 · 信':district.results?.fair>district.readFair?'街坊 · 榜':'街坊'
+   if($('visitTown').textContent!==townLabel)$('visitTown').textContent=townLabel
+   if(!callers.on)checkVisitor()
+   callers.stroll(g.time)
+   callers.tick(now)
+   temple.tick(now,e=>callers.take(e)||e.type==='heart'||e.type==='story')
    const rate=watching?1:speed
-   const elapsed=visitor>=0||grip.active||(!watching&&(paused||project>=0))||dayBook.open||journal.open||orderSheet.open||$('account').open||document.hidden?0:dt*rate
+   const elapsed=callers.on||temple.isOpen||$("inviteDlg").open||visitor>=0||grip.active||(!watching&&(paused||project>=0))||dayBook.open||journal.open||orderSheet.open||$('account').open||document.hidden?0:dt*rate
    if(aidDrag&&(!elapsed||aidDrag.day!==families.day||!families.available(aidDrag.j)))stop()
    if(aidDrag?.j===0)lendAt(0,dt/.42)
    for(let i=0;i<rate&&elapsed;i++)river.play(dt)

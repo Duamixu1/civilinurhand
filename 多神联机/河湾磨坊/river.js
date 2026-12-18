@@ -1,3 +1,4 @@
+import {Neighborhood} from './neighborhood.js'
 import {Shrine} from './shrine.js'
 import {FirstDay} from './first-day.js'
 import {Lineage} from './lineage.js'
@@ -26,6 +27,7 @@ export class River{
    this.journey=new Journey()
    this.works=new Works()
    this.deal=new Orders()
+   this.district=new Neighborhood(this)
    this.hopper=1
    this.saleDay=[0,0]
    this.receipts=0
@@ -120,7 +122,7 @@ export class River{
    const before=f.time
    f.advance(dt*32/180)
    if(before<22&&f.time>=22)this.neighbors.finish(this)
-   if(f.day!==day){this.journey.dawn();this.deal.endDay();this.shops.dawn();this.works.dawn(f.day)}
+   if(f.day!==day){this.district.endDay();this.journey.dawn();this.deal.endDay();this.shops.dawn();this.works.dawn(f.day)}
  }
  receive(i,manual){
    const f=this.f
@@ -138,7 +140,7 @@ export class River{
      }else f.say('饭已备足，过客买走'+food+'，收'+price+'文。')
    }
  }
- sale(n){this.receipts+=n;this.f.till+=n;this.f.total+=n}
+ sale(n){this.district.week+=n;this.receipts+=n;this.f.till+=n;this.f.total+=n}
  forecast(item){
    const sim=River.read(this.encode()),d=sim.deal
    if(!d.open&&!d.act(sim.f,item?'腐单':'浆单'))return ''
@@ -183,6 +185,7 @@ export class River{
    r.works.connect(g)
    Object.assign(g.market,market);Object.assign(g.harbor,harbor)
    Object.assign(f,town,{river:r,orders:orders.map(i=>town.people[i]??null),guest:town.people[guest]??null})
+   r.district=new Neighborhood(r,meta.district)
    r.neighbors.goal(f.people[1])
    return r
  }

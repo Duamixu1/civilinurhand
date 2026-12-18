@@ -323,7 +323,8 @@ export function courtView(getShrine,{onChange}={}){
      return `<button class="r${it.rank}${hold===id?' on':''}" data-item="${id}" title="${it.name}（${RANKS[it.rank]}）"><img alt="" src="${itemIcon(id)}"><span>${it.name}</span>${n>1?`<i>×${n}</i>`:''}</button>`}).join(''):'<p class="empty">点院中旧物，听听街坊的故事。</p>'
  }
  el.addEventListener('click',e=>{
-   const b=e.target.closest('[data-item]');if(b){hold=hold===b.dataset.item?null:b.dataset.item;pick=-1;$('courtPop').hidden=true
+   const b=e.target.closest('[data-item]');if(b){if(town.court.some(x=>x.id===b.dataset.item)){say('院里已有一件，多的可以去街坊处回礼。');return}
+     hold=hold===b.dataset.item?null:b.dataset.item;pick=-1;$('courtPop').hidden=true
      say(hold?town.memory(hold)+' 点空石板摆放。':'');ui();return}
    const s=e.target.closest('[data-set]');if(s){const d=SETS.find(x=>x.id===s.dataset.set)
      const miss=d.items.filter(it=>!town.court.some(p=>p.id===it)).map(it=>town.seen[it]?item(it).name:'？')
