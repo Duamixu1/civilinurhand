@@ -21,6 +21,8 @@ internal fun River.today():Today {
     val s=story;val j=journey;val d=deal;val w=works;val a=life
     val stage=s.stage(f);val t=f.time;val now=d.seconds(f);val money=w.budget(f)
     val p=f.people[0]
+    shrine.request(f)?.let{return Today(it.name+"的祈愿",it.words,it.effect,"去帮忙")}
+    if(shrine.cooking(f))return Today("第一锅豆浆","柳三娘请你照看灶火。","交桂婆在街上料理，或托船去茶馆，卖出后才收钱。","去煮豆浆","逛街",0)
     fun order()=Today("今天的商帖","桃娘要热浆，茶馆要豆腐。还有 "+ceil(95-now).toInt()+" 秒收帖。",
         "快船早到却要多花 3 文。准时送到还能捎回木料。","看商帖","订单")
     if(s.first(f)&&s.guided&&t<14){

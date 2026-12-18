@@ -102,7 +102,7 @@ export function actors(T,m,scene,person){
    }
  }
  visible(false)
- function draw(f){
+ function draw(f,visitor=-1,clock=0){
    const t=f.time,n=f.river.neighbors,st=f.river.story,first=st.first(f)
    const launch=f.day===2&&st.started&&f.people[0].got
    const sail=launch?Math.min(1,t/2.75):0
@@ -166,6 +166,10 @@ export function actors(T,m,scene,person){
        b.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*u*.7
      }
      if(Math.abs(w?.supperDays[i])===f.day&&t>=25&&t<28)b.lean+=.19*Math.sin((t-25)*Math.PI)**2
+     if(i===visitor){
+       b.yaw=-.33;head.rotation.x=-.3+.075*Math.sin(clock*4);head.rotation.y=.06*Math.sin(clock*2)
+       arm.rotation.x=-1.2+.14*Math.sin(clock*3)
+     }
      group.position.set(b.x,b.y,b.z);group.rotation.set(0,b.yaw,0);group.scale.setScalar(b.scale)
      if(i===2&&m.worksSteamer.visible){
        const u=Math.max(0,Math.min(1,t-21.5))

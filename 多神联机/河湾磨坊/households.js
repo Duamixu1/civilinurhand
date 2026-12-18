@@ -42,6 +42,8 @@ export class Households{
  }
  assist(j,step=1,manual=true){
    if(!this.available(j)||!(step>0))return false
+   const waiting=this.river?.story.gate(this)??-1
+   if(manual&&waiting>=0&&waiting!==j)return false
    this.help[j]=Math.min(1,this.help[j]+step)
    if(this.help[j]<1)return false
    if(j===0)this.say('桥搭好了，送豆能赶早啦。')
@@ -51,7 +53,7 @@ export class Households{
    }
    if(j===2&&this.river?.g.harbor.phase==='dock')this.river.g.harbor.boat()
    if(j===2)this.say('给'+this.orders[2].name+'搭了把手，多卸一篓，添一份饭。')
-   if(manual&&this.river){this.river.journey.aid(this,j);this.river.story.aid(this,j)}
+   if(manual&&this.river){this.river.journey.aid(this,j);this.river.story.aid(this,j);this.river.shrine.answer(this,j)}
    return true
  }
  wage(j){return this.prices[j]+(j===0?this.tips:0)}
@@ -143,6 +145,10 @@ export class Households{
    this.river?.works.feed(this)
    this.river?.supper()
    for(const p of this.people){
+     if(this.river?.shrine.mealsFor[p.id]===this.day){
+       p.ate=true;p.meals++;this.served++;this.post(p,0,'土地留饭')
+       this.say(p.name+'吃了你留的那碗饭。');continue
+     }
      if(p===this.guest){
        p.ate=true;p.meals++;this.served++
        this.post(p,0,'磨坊请饭')

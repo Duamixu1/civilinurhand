@@ -74,7 +74,7 @@ private fun entry(scope:SpatialAppScope)=with(scope){
                 GameText("掌 上 文 明",TofuType.Brush,color=Color(0xffebbb75),fontSize=22.sp)
                 GameText("河湾磨坊",TofuType.Brush,color=Color.White,fontSize=48.sp)
                 val resume=ctx.getSharedPreferences("river-life",Context.MODE_PRIVATE).let{it.contains("river-v1")||it.contains("night")}
-                GameText(if(resume)"街坊还在河湾。点「今日」，接着上回的事。" else "长根挑豆到了断桥边，借他一只手吧。",color=Color.White,fontSize=25.sp)
+                GameText(if(resume)"街坊还在河湾。点「今日」，接着上回的事。" else "第一章 · 借一只手。你是河湾新来的土地，长根正等你帮他过河。",color=Color.White,fontSize=25.sp)
                 Row(horizontalArrangement=Arrangement.spacedBy(16.dp)){
                     for(title in listOf("四家生计","去西湖"))Slip(if(title=="去西湖")title else if(resume)"继续河湾" else "走进河湾",title=="四家生计"){
                         firstChapter=if(title=="去西湖")"" else title
@@ -115,7 +115,7 @@ private fun Play(){
     val size=panelSize(.72f,.31f,LengthUnit.Meters)
     SpatialView(modifier=Modifier.fillMaxSize(),attachments={
         AttachmentPanel("buttons",size,AttachmentPanelComponent.Alignment.CENTER){
-            if(w.pickHint.isNotEmpty())Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter){
+            if(w.inYard)w.YardPanel() else if(w.pickHint.isNotEmpty())Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter){
                 GameText(w.pickHint,color=Color(0xfffff4cf),fontSize=17.sp,modifier=Modifier.background(Color(0xff123c34),RoundedCornerShape(6.dp)).padding(9.dp))
             }else if(w.shop>=0)w.ShopPanel() else if(w.chapter>=5){
                 w.town?.let{f->FolkPanel(f,w.selected,w.chapter==6,w.frozen,w.speed,w.status,w.tray,w.handHint){s->
@@ -251,6 +251,70 @@ private fun Entity.place(x:Float,y:Float,z:Float,ry:Float=0f,rx:Float=0f,rz:Floa
 private class World{
     val root=group()
     val world=group()
+    private val garden=group()
+    var inYard by mutableStateOf(false)
+    private var gift by mutableIntStateOf(-1)
+    private var square by mutableIntStateOf(25)
+    private var yardNote by mutableStateOf("")
+    private var pinching=false
+    private fun showGarden(){
+        val s=river.shrine
+        for(i in s.cells.indices){
+            val c=s.cells[i]-1
+            this["yardGift"+i].apply{
+                enabled=c>=0
+                if(c>=0)place((c%7-3)*1.1f,.31f,(c/7-3)*1.1f,s.turns[i]*1.5707963f)
+            }
+        }
+        for(i in s.sets.indices)this["yardSet"+i].enabled=s.complete(i)
+        this["yardCursor"].place(((square-1)%7-3)*1.1f,.332f,((square-1)/7-3)*1.1f)
+    }
+    private fun yardAction(cmd:String){
+        val s=river.shrine
+        val now=SystemClock.uptimeMillis()
+        val owned=s.days.indices.filter{s.days[it]>0}
+        if(owned.isEmpty())return
+        when(cmd){
+            "小院"->{
+                inYard=true;tray="";clearContact();sound?.stop()
+                gift=s.lastGift.takeIf{it in owned}?:owned.first()
+                square=s.cells[gift].takeIf{it>0}?: (25..49).plus(1..24).firstOrNull{s.free(it)}?:25
+                pinching=true;reposition()
+            }
+            "回河湾","folk"->{inYard=false;hands=emptyList();ignoreUntil=now+500;reposition();saveRiver();return}
+            "下件"->{gift=owned[(owned.indexOf(gift)+1)%owned.size];if(s.cells[gift]>0)square=s.cells[gift]}
+            "换格"->{square=(1..49).map{(square-1+it)%49+1}.first{s.free(it)}}
+            "转向"->if(s.cells[gift]>0)s.turns[gift]=(s.turns[gift]+1)%4
+            "收回"->s.cells[gift]=0
+            "摆放"->{
+                val at=s.cells.indexOf(square)
+                if(at>=0)gift=at
+                else if(s.cells[gift]==0)s.place(gift,square)
+            }
+            else->return
+        }
+        yardNote=s.memory(gift)+(if(s.cells[gift]==0)"  捏合空格摆放" else "  已摆好")
+        showGarden();saveRiver();ignoreUntil=now+280
+    }
+    @Composable fun YardPanel(){
+        val s=river.shrine
+        if(gift<0)return
+        Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp,Alignment.Bottom)){
+            GameText("神界小院 · "+s.names[gift]+"   "+s.sets.indices.joinToString(" "){s.setNames[it]+s.sets[it].count{n->s.cells[n]>0}+"/"+s.sets[it].size},color=Color(0xff153d37),fontSize=15.sp,modifier=Modifier.background(Color(0xfff9efd4)).padding(5.dp))
+            GameText(yardNote,color=Color(0xfffff5d8),fontSize=16.sp,modifier=Modifier.background(Color(0xff173f37)).padding(5.dp))
+            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                if(s.days.count{it>0}>1)Slip("下件"){command("下件")}
+                if(s.cells[gift]>0){
+                    Slip("转向"){command("转向")}
+                    Slip("收回"){command("收回")}
+                }else{
+                    Slip("换格"){command("换格")}
+                    Slip("摆放",true){command("摆放")}
+                }
+                Slip("回河湾"){command("回河湾")}
+            }
+        }
+    }
     private val kitchen=group()
     private val lake=group()
     private val chart=Lake()
@@ -334,6 +398,8 @@ private class World{
         }
     }
     var selected by mutableIntStateOf(-1)
+    private var priorResident=-1
+    private fun talking()=tray=="小传"||tray=="上供"||tray=="心事"||tray=="闲谈"
     var tray by mutableStateOf("")
     private val touch=FolkTouch()
     private val riverHands=RiverHands()
@@ -399,6 +465,22 @@ private class World{
         saveRiver()
     }
     fun touchFolk(now:Long){
+        if(talking())return
+        if(inYard){
+            if(now<ignoreUntil)return
+            val h=hands.firstOrNull{it.pinch}?:hands.firstOrNull()
+            if(h!=null&&h.tip.y in -.3f..1.6f){
+                val x=(h.tip.x/1.1f).roundToInt()+3
+                val z=(h.tip.z/1.1f).roundToInt()+3
+                if(x in 0..6&&z in 0..6&&!(z==0&&x in 2..4)){
+                    val cell=1+x+z*7
+                    if(square!=cell){square=cell;showGarden()}
+                    if(h.pinch&&!pinching)yardAction("摆放")
+                }
+            }
+            pinching=h?.pinch==true
+            return
+        }
         if(!overview&&now>=ignoreUntil&&arrangePick().isNotEmpty()){
             val drop=pick.sample(hands)
             if(drop!=null){dropPiece(drop,now);return}
@@ -473,8 +555,9 @@ private class World{
     }
     private fun placeTray(){
         val panel=objs["panel"]?:return
-        if(chapter==6)panel.place(0f,if(emulator).018f else -.06f,-.53f,rx=if(emulator)0f else -.18f,size=.83f)
-        else if(emulator)panel.place(-.097f,-.12f,-.49f,rx=-.4f,size=.6f)
+        if(talking())panel.place(0f,if(emulator)-.07f else -.09f,-.50f,rx=-.36f,size=.58f)
+        else if(chapter==6)panel.place(0f,if(emulator).018f else -.06f,-.53f,rx=if(emulator)0f else -.18f,size=.83f)
+        else if(emulator)panel.place(-.097f,-.103f,-.49f,rx=-.4f,size=.6f)
         else panel.place(-.154f,-.118f,-.49f,rx=-.58f,size=.68f)
     }
     var frozen by mutableStateOf(false)
@@ -519,7 +602,7 @@ private class World{
         river=readRiver()
         river.saveBlocked=saveBlocked
         resting=river.f;g=river.g
-        root.addChild(world)
+        root.addChild(world);root.addChild(garden);garden.enabled=false
         root.addChild(kitchen);kitchen.enabled=false
         root.addChild(lake)
         for((i,body) in cast.withIndex()){world.addChild(body);body.enabled=i==0}
@@ -533,7 +616,7 @@ private class World{
                 "folkFoot1L","folkFoot1R","folkFoot2L","folkFoot2R","folkFoot3L","folkFoot3R"->cast[name[name.length-2].digitToInt()]
                 "porter","load","legA","legB","dayPurse"->person
                 "wheels","jar","cart"->cart
-                else->when{ name.startsWith("kitchen")->kitchen;name.startsWith("lake")->lake;else->world}
+                else->when{ name.startsWith("yard")->garden;name.startsWith("kitchen")->kitchen;name.startsWith("lake")->lake;else->world}
             }
             if(name=="board"){
                 repeat(9){i->
@@ -568,6 +651,16 @@ private class World{
     fun reposition(){
         origin=head?:origin;face=heading;centered=head!=null
         root.place(origin.x,origin.y,origin.z,face)
+        garden.enabled=inYard
+        if(inYard){
+            world.enabled=false;lake.enabled=false;kitchen.enabled=false
+            factor=if(emulator).047f else .039f
+            tilt=if(emulator).65f else .16f
+            ox=0f;oy=if(emulator).015f else -.19f;oz=if(emulator)-.92f else -.52f
+            garden.place(ox,oy,oz,rx=tilt,size=factor)
+            objs["panel"]?.place(0f,if(emulator)-.071f else -.095f,-.46f,rx=-.36f,size=.58f)
+            return
+        }
         kitchen.enabled=!overview&&shop in 0..1
         world.enabled=!overview&&shop !in 0..1
         lake.enabled=overview
@@ -1045,6 +1138,26 @@ private class World{
     }
     fun command(s:String){
         pick.cancel()
+        if(talking()){
+            val sh=river.shrine
+            val f=river.f
+            when(s){
+                "告别","收下心意","听听近况","回河湾"->{
+                    if(tray=="上供"&&sh.pending>=0){
+                        this["yardGift"+sh.pending].setParent(garden)
+                        sh.waiting[sh.pending]=0
+                    }
+                    if(s=="听听近况")tray="小传" else {selected=priorResident;tray="";ignoreUntil=SystemClock.uptimeMillis()+480}
+                }
+                "聊聊"->{sh.chat(f,selected);tray="闲谈"}
+                "心事","小传"->tray=s
+                "留饭"->sh.feed(f,selected)
+                "center","回正"->reposition()
+                else->return
+            }
+            saveRiver();placeTray();return
+        }
+        if(inYard||s=="小院"&&chapter==5&&town!=null){yardAction(s);return}
         if(shop>=0){handleShop(s);return}
         if(s=="进店"&&chapter==0&&!overview){openShop(if(zone==2)max(0,spot) else if(spot<0)3 else spot+2);return}
         if(overview){
@@ -1109,6 +1222,8 @@ private class World{
                     val i=s.last().digitToIntOrNull()?:return
                     if(i in 0..3&&river.life.opened[i]==0)river.life.keep[i]=1-river.life.keep[i]
                 }
+                s=="小传"&&selected>=0->{priorResident=selected;tray="小传";placeTray()}
+                s=="借香火"&&chapter==5&&!frozen&&tray.isEmpty()->{river.shrine.cast(f)}
                 s=="自由游玩"->{
                     if(f.day==1&&f.time<2.7&&river.story.bridge==0.0)river.story.started=false
                     river.story.guided=false;tray=""
@@ -1555,7 +1670,7 @@ private class World{
             day.job==Work.UNLOAD->this["porter"].place(0f,0f,0f,rx=.42f*sin(g.harbor.lift*PI.toFloat()))
         }
     }
-    private fun houseStatus(f:Households)="${f.time<1} ${f.time>=5.5&&f.time<6.5} ${river.story.line(f)} ${river.story.stage(f)} ${f.time-river.story.at<1.4} ${f.time>=11&&f.time<15} ${f.time<f.until+1.2} ${river.journey.last} ${river.journey.help} ${river.journey.delivery} ${if(tray=="看铺"&&selected>=0)river.life.words(f.people[selected],f) else ""} ${river.life.enabled} ${f.route} ${river.life.keep.joinToString()} ${if(tray=="巡看")river.works.story(river,river.works.selected) else ""} ${river.works.usage.joinToString()} ${river.works.selected} ${river.works.trial} ${river.works.choice} ${river.works.branch.joinToString()} ${river.works.stages.joinToString()} ${river.works.stocking} ${river.works.stock.joinToString()} ${river.deal.label} ${river.deal.buy} ${river.deal.paid} ${river.deal.fast} ${river.deal.reserve} ${f.sound} ${f.sky} ${f.day} ${f.phase} ${f.time>=21} ${f.rush} ${f.head} ${f.notice} ${f.time<f.until} ${f.available(0)} ${f.available(1)} ${f.available(2)} ${f.payee()!=null} ${f.time<29.8} ${f.exchange()?.speaker} ${f.people.firstOrNull{f.gratitude(it)!=null}?.id}"
+    private fun houseStatus(f:Households)="${river.shrine.incense} ${river.shrine.lastGift} ${f.time<1} ${f.time>=5.5&&f.time<6.5} ${river.story.line(f)} ${river.story.stage(f)} ${f.time-river.story.at<1.4} ${f.time>=11&&f.time<15} ${f.time<f.until+1.2} ${river.journey.last} ${river.journey.help} ${river.journey.delivery} ${if(tray=="看铺"&&selected>=0)river.life.words(f.people[selected],f) else ""} ${river.life.enabled} ${f.route} ${river.life.keep.joinToString()} ${if(tray=="巡看")river.works.story(river,river.works.selected) else ""} ${river.works.usage.joinToString()} ${river.works.selected} ${river.works.trial} ${river.works.choice} ${river.works.branch.joinToString()} ${river.works.stages.joinToString()} ${river.works.stocking} ${river.works.stock.joinToString()} ${river.deal.label} ${river.deal.buy} ${river.deal.paid} ${river.deal.fast} ${river.deal.reserve} ${f.sound} ${f.sky} ${f.day} ${f.phase} ${f.time>=21} ${f.rush} ${f.head} ${f.notice} ${f.time<f.until} ${f.available(0)} ${f.available(1)} ${f.available(2)} ${f.payee()!=null} ${f.time<29.8} ${f.exchange()?.speaker} ${f.people.firstOrNull{f.gratitude(it)!=null}?.id}"
     private fun animateProps(f:Households,t:Float,dt:Float){
         val pi=PI.toFloat()
         val target=(if(f.rush)pi else 0f)+1.36f*sign.drag
@@ -1637,7 +1752,7 @@ private class World{
             b.sideJob(p,t,river.neighbors,street.beat)
             if(teaching(i,t))mentor(b,i,t)
         }
-        val live=if((frozen&&tray!="巡看")||chapter!=5||tray=="订单"||tray=="营造"||tray=="河湾志"||tray=="今日")0f else dt
+        val live=if(talking()||(frozen&&tray!="巡看")||chapter!=5||tray=="订单"||tray=="营造"||tray=="河湾志"||tray=="今日")0f else dt
         street.walk(f,poses,live)
         lift.draw(poses,live)
         this["riverBook"].apply{enabled=river.story.stage(f)>=2;place(9f,0f,25f,-.18f)}
@@ -1687,6 +1802,13 @@ private class World{
                 a.raise=2.1f;a.wave=.49f*sin(street.beat*10)
             }
             joints(i,a)
+            if(talking()&&selected==i){
+                b.yaw=0f;a.headYaw=0f;a.pitch=-.32f+.07f*sin(SystemClock.uptimeMillis()*.004f)
+                a.raise=1.15f;a.wave=.13f*sin(SystemClock.uptimeMillis()*.003f)
+            }
+            if(tray=="上供"&&selected==i&&river.shrine.pending>=0){
+                this["yardGift"+river.shrine.pending].place(b.x,b.y+1.75f*b.scale,b.z+1.16f*b.scale,size=1.48f*b.scale)
+            }
             cast[i].place(b.x,b.y,b.z,b.yaw,size=b.scale)
             this[if(i==0)"porter" else "folkBody"+i].place(0f,0f,0f,rx=b.lean,rz=b.turn)
             for(side in 0..1){
@@ -1695,7 +1817,7 @@ private class World{
                 this[key].place(.31f*d,1.29f,0f,rx=-d*b.wave*.54f-if(side==1)b.toe else 0f)
             }
             this["folkBowl"+i].apply{
-                enabled=t>=24&&t<28&&p.ate
+                enabled=t>=24&&t<28&&p.ate&&!(tray=="上供"&&selected==i)
                 if(enabled){
                     val reach=b.scale*(1.08f-.16f*a.sip)
                     place(b.x+reach*sin(b.yaw),b.y+(2.22f+.56f*a.sip)*b.scale,b.z+reach*cos(b.yaw),b.yaw,rx=-.24f*a.sip)
@@ -1712,14 +1834,14 @@ private class World{
         val blend=1f-exp(-9f*dt)
         // Keep the two speakers in view around the low table. Only the fixed
         // emulator camera needs a steeper view over the foreground peach tree.
-        val supper=if(b==null)0f else min((t-21f)/3f,(32f-t)/3f).coerceIn(0f,1f)
+        val supper=if(b==null||talking())0f else min((t-21f)/3f,(32f-t)/3f).coerceIn(0f,1f)
         val site=river.works.selected.takeIf{tray=="营造"||tray=="巡看"}
         val weaving=selected==1&&river.neighbors.sewing>0&&t in 18.5f..22f
         val counter=tray=="看铺"&&selected in 0..3
         val atYard=selected>=0&&river.journey.hands.contains(selected+1)&&t in 10f..16f
         val punt=selected==0&&launch&&t<4
         if(emulator)tilt+=((if(punt).79f else if(atYard).78f else if(counter).58f else if(site!=null).73f else if(weaving).85f else .46f+.45f*supper)-tilt)*blend
-        factor+=((if(punt&&emulator).038f else if(atYard&&emulator).043f else if(counter).057f else if(site!=null).024f else if(b==null).0115f else .027f+.004f*supper)-factor)*blend
+        factor+=((if(talking()).034f else if(punt&&emulator).038f else if(atYard&&emulator).043f else if(counter).057f else if(site!=null).024f else if(b==null).0115f else .027f+.004f*supper)-factor)*blend
         val x=if(counter)when(selected){0->-11f;1->20f;2->-18f;else->26f} else if(site==0&&tray=="巡看")7f else if(site!=null)river.works.x[site] else if(b==null)10f else b.x+(29.6f-b.x)*supper*.7f
         val z=if(counter)26f else if(site==0&&tray=="巡看")8f else if(site!=null)river.works.z[site] else if(b==null)16f else b.z+(10f-b.z)*supper*.7f
         ox+=(-factor*x-ox)*blend
@@ -1730,6 +1852,7 @@ private class World{
     fun update(dt:Float){
         if(!centered&&head!=null)reposition()
         val now=SystemClock.uptimeMillis()
+        if(inYard)return
         drawPick(now)
         if(overview){
             if(bookOpen){sky(dt);streetTime(0f);return}
@@ -1763,10 +1886,16 @@ private class World{
         val day=g.day
         val f=town
         if(f!=null){
+            val waiting=river.shrine.pending
+            if(chapter==5&&tray.isEmpty()&&!frozen&&waiting>=0&&lift.id<0&&!pick.active){
+                clearContact();priorResident=selected;selected=river.shrine.giver[waiting]-1
+                this["yardGift"+waiting].apply{setParent(world);enabled=true}
+                tray="上供";placeTray();saveRiver()
+            }
             if(now-lastHand>150&&(lift.id>=0||handHint.isNotEmpty()||sign.near||handAction>=0))clearContact()
             // Give live hands real time to finish a stroke, even during fast forward.
             val rate=if(tray=="巡看"||handAction>=0||sign.near)1 else speed
-            val elapsed=if((!frozen||tray=="巡看")&&chapter==5&&tray!="订单"&&tray!="营造"&&tray!="河湾志"&&tray!="今日"&&lift.id<0&&!pick.active)f.seconds(dt,rate).toFloat() else 0f
+            val elapsed=if(!talking()&&(!frozen||tray=="巡看")&&chapter==5&&tray!="订单"&&tray!="营造"&&tray!="河湾志"&&tray!="今日"&&lift.id<0&&!pick.active)f.seconds(dt,rate).toFloat() else 0f
             val phase=f.phase
             if(elapsed>0f)repeat(rate){river.play(dt)}
             f.scene(g,elapsed)

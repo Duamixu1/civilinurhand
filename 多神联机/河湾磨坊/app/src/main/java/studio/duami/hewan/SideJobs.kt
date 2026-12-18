@@ -51,8 +51,8 @@ internal class SideJobs{
     fun invite(f:Households){
         val v=requireNotNull(f.village)
         val granny=f.people[3]
-        val left=granny.cash-granny.debt-(if(f.guest===granny)0 else granny.food)
-        val p=f.people.filter{it!==f.guest}.take(f.meals).filter{
+        val left=granny.cash-granny.debt-(if(f.guest===granny||f.river?.shrine?.mealsFor?.get(3)==f.day)0 else granny.food)
+        val p=f.people.filter{it!==f.guest&&f.river?.shrine?.mealsFor?.get(it.id)!=f.day}.take(f.meals).filter{
             it!==granny&&it.job<0&&left>=it.food&&(it.miss>0||it.cash-it.debt<it.food*2||v.favors[12+it.id]>0)
         }.minByOrNull{it.cash-it.debt}?:return
         guest=p.id;treats++

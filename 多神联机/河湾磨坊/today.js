@@ -17,6 +17,9 @@ export function today(r){
  const stage=s.stage(f),t=f.time,now=seconds(f),money=w.budget(f)
  const note=(title,line,effect,label='去街上看',to='watch',id=-1)=>({title,line,effect,label,to,id})
  const p=f.people[0]
+ const prayer=r.shrine.request(f)
+ if(prayer)return note(prayer.name+'的祈愿',prayer.words,prayer.effect,'去帮忙')
+ if(r.shrine.cooking(f))return note('第一锅豆浆',k.stage[0]?'灶火还旺，接着做完这锅。':'桂婆的饭留好了。柳三娘想请你照看灶火。','交桂婆在街上料理，或托船去茶馆，卖出后才收钱。','去煮豆浆','shop',0)
  const order=()=>note('今天的商帖','桃娘要热浆，茶馆要豆腐。还有 '+Math.ceil(95-now)+' 秒收帖。','快船早到却要多花 3 文。准时送到还能捎回木料。','看商帖','order')
  const stove=i=>note('一锅两用',k.stage[i]?'灶上还有一锅，做好再决定送给谁。':'街坊等着吃饭，南埠的船也在等货。','桂婆会' + k.destination(f,i) + '。托船要等卖出才收钱。',i?'去豆腐坊':'去煮浆','shop',i)
  if(s.first(f)&&s.guided&&t<14){

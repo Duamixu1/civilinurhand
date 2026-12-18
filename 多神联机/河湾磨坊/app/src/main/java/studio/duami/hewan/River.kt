@@ -8,6 +8,7 @@ import kotlin.reflect.KMutableProperty0
 internal class River(val f:Households=Households(Village())){
     val g=Mill()
     val story=FirstDay()
+    val shrine=Shrine()
     val life=Lineage()
     val shops=Shops()
     val neighbors=SideJobs()
@@ -43,7 +44,7 @@ internal class River(val f:Households=Households(Village())){
     fun sale(n:Int){receipts+=n;f.till+=n}
     fun play(dt:Float){
         if(story.gate(f)>=0)return
-        tick(if(story.guided&&story.first(f)&&f.time<5.3)dt*3 else dt)
+        tick(dt*story.pace(f))
     }
     fun tick(dt:Float){
         if(dt<=0)return
@@ -192,6 +193,17 @@ internal class River(val f:Households=Households(Village())){
             if(!read||data.has("diary"))fields("diary",j::notes,j::yesterday)
             fields("journey",j::help,j::delivery,j::plan,j::start,j::paidDay,j::count,j::trade,j::care,j::last)
             require(j.plan in 0..2&&j.count in 0..4&&j.start>=0&&(j.plan==0)==(j.start==0)&&minOf(j.trade,j.care,j.paidDay)>=0)
+        }
+        if(!read||data.has("landGod")){
+            val s=shrine
+            fields("landGod",s::incense,s::route,s::lastGift,s::blessed)
+            if(!read||data.has("mealsFor"))ints("mealsFor",s.mealsFor)
+            if(!read||data.has("giver")){
+                ints("giver",s.giver);ints("lineId",s.lineId);ints("giftWaiting",s.waiting)
+                ints("talks",s.talks);ints("chatted",s.chatted);ints("heard",s.heard);ints("lastLine",s.lastLine)
+            }
+            ints("offeringDay",s.days);ints("offeringCell",s.cells);ints("offeringTurn",s.turns);ints("prayed",s.prayed)
+            s.validate()
         }
         if(!read||data.has("firstDay")){
             val b=story

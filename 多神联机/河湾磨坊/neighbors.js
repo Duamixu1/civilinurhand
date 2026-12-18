@@ -55,8 +55,8 @@ export class Neighbors{
  }
  invite(r){
    const f=r.f,granny=f.people[3]
-   const seated=f.people.filter(p=>p!==f.guest).slice(0,f.meals)
-   const left=granny.cash-granny.debt-(granny===f.guest?0:granny.food)
+   const seated=f.people.filter(p=>p!==f.guest&&r.shrine.mealsFor[p.id]!==f.day).slice(0,f.meals)
+   const left=granny.cash-granny.debt-(granny===f.guest||r.shrine.mealsFor[3]===f.day?0:granny.food)
    const candidates=seated.filter(p=>p!==granny&&p.job<0&&left>=p.food&&
      (p.miss||p.cash-p.debt<p.food*2||r.favors[12+p.id]))
    const p=candidates.sort((a,b)=>(a.cash-a.debt)-(b.cash-b.debt))[0]

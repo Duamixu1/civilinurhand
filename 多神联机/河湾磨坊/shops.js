@@ -68,7 +68,7 @@ export class Shops{
      }else r.receive(i,true)
      r.journey.note(food[i]+' · '+route)
      this.nextFire[i]=(f.day-1)*180+f.time*180/32+12
-     this.made[i]++;this.stage[i]=0
+     this.made[i]++;this.stage[i]=0;r.shrine.delivery(f,i,route)
    }else{
      if(!this.stage[i]){
        const cost=this.cost(f)

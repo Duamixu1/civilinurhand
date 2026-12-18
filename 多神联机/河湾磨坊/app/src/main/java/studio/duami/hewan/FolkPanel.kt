@@ -138,6 +138,40 @@ internal fun Households.tale(p:Neighbor?):String{
     var page by remember(f,book){mutableStateOf(if(tray=="立业")4 else selected)}
     var sheet by remember(f,book,page){mutableIntStateOf(0)}
     var confirm by remember(f,book,page){mutableStateOf(false)}
+    if(!book&&tray in listOf("上供","小传","心事","闲谈")&&selected in 0..3){
+        val r=requireNotNull(f.river)
+        val s=r.shrine
+        val i=selected
+        val g=s.pending.takeIf{tray=="上供"}?:-1
+        val bio=s.lives[i]
+        val rank=s.rank(f,i)
+        val today=s.talks[i]==f.day
+        Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Bottom){
+            Column(Modifier.background(paper,RoundedCornerShape(6.dp)).padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Mark(faces[i],38)
+                    GameText(" "+bio[0]+" · "+bio[1]+"   "+s.label(f,i),TofuType.Brush,color=dyes[i],fontSize=19.sp)
+                }
+                val text=when{
+                    g>=0->"第"+s.days[g]+"日 · 送来"+s.names[g]+"\n「"+s.words(i,s.lineId[g])+"」"
+                    tray=="心事"->bio.slice(3 until 3+rank).joinToString("\n")
+                    tray=="闲谈"->"「"+s.words(i,s.heard[i])+"」\n今日已聊过，明日再来。"
+                    else->r.story.wish(i)+"\n"+bio[2]+(if(s.mealsFor[i]==f.day)"\n你留的晚饭，"+(if(f.phase<6)"已经备好了。" else "吃过了。") else if(rank<2)"\n成为知己后，会收到专属谢礼。" else "")
+                }
+                GameText(text,color=ink,fontSize=16.sp)
+                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    if(g>=0)Slip("听听近况"){send("听听近况")}
+                    else if(tray=="小传"){
+                        Slip(if(today)"今日闲话" else "聊聊 +1",true){send("聊聊")}
+                        if(rank>0)Slip("心事"){send("心事")}
+                        if(s.canFeed(f,i))Slip("留饭 · 1香"){send("留饭")}
+                    }else Slip("小传"){send("小传")}
+                    Slip(if(g>=0)"收下心意" else "回河湾"){send("告别")}
+                }
+            }
+        }
+        return
+    }
     if(!book&&tray=="看铺"&&selected in 0..3){
         Row(Modifier.wrapContentSize(Alignment.Center).background(paper,RoundedCornerShape(8.dp)).padding(6.dp)){
             val family=requireNotNull(f.river).life
@@ -163,7 +197,7 @@ internal fun Households.tale(p:Neighbor?):String{
         val j=r.journey
         Column(Modifier.wrapContentSize(Alignment.Center).background(paper,RoundedCornerShape(8.dp)).padding(10.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-            GameText("第 ${f.day} 日   ·   "+card.title,TofuType.Brush,color=seal,fontSize=23.sp)
+            GameText((if(f.river?.story?.guided==true&&f.day==1)"第一章 · " else "第 ${f.day} 日 · ")+card.title,TofuType.Brush,color=seal,fontSize=23.sp)
             GameText(card.line,color=ink,fontSize=17.sp)
             GameText(card.effect,color=ink,fontSize=16.sp)
             GameText(r.horizon(),color=ink,fontSize=15.sp)
@@ -345,12 +379,16 @@ internal fun Households.tale(p:Neighbor?):String{
                 val hint=f.river?.let{if(it.journey.help.isEmpty()||f.time<4||f.time<f.until+1.2)it.journey.cue(it) else ""}.orEmpty()
                 if(hint.isNotEmpty())GameText(hint,color=paper,fontSize=16.sp,modifier=Modifier.background(ink).padding(6.dp))
             }
-            if(tray.isEmpty()&&!frozen&&stage<5){
-                val gate=f.river?.story?.gate(f)?:-1
+            if(tray.isEmpty()&&!frozen){
+                val shrine=requireNotNull(f.river).shrine
+                val gate=shrine.request(f)?.j?:-1
                 if(gate>=0){
                     val label=listOf("托掌搭桥","手推石磨","托起货篓")[gate]
-                    Slip(label,true){send(label)}
-                }else if(f.day==1&&f.time>=14.2&&f.time<25&&f.river?.shops?.fires==0)
+                    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        Slip(label+(if(shrine.incense<9)" · 得香" else ""),true){send(label)}
+                        if(shrine.incense>=2)Slip(listOf("唤虹桥","引水磨","借东风")[gate]+" · 耗2香 · 现有"+shrine.incense){send("借香火")}
+                    }
+                }else if(shrine.cooking(f))
                     Slip("去煮豆浆",true){send("去煮豆浆")}
             }
             if(tray=="人物"){
@@ -365,7 +403,7 @@ internal fun Households.tale(p:Neighbor?):String{
                     if(stage>=2)Slip("逛街"){send("逛街")}
                     if(stage>=3)Slip(f.river?.deal?.label?:"订单"){send("订单")}
                     for((j,label) in listOf("托掌搭桥","手推石磨","托起货篓").withIndex())
-                        if(!frozen&&f.available(j))Slip(label,true){send(label)}
+                        if(!frozen&&f.available(j)&&f.river?.story?.gate(f)==-1)Slip(label,true){send(label)}
                 }
                 GameText(clock+" · "+f.sky+"  ·  "+f.tale(null),color=paper,fontSize=16.sp,modifier=Modifier.background(ink).padding(8.dp))
                 Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -381,9 +419,10 @@ internal fun Households.tale(p:Neighbor?):String{
             Row(Modifier.background(ink,RoundedCornerShape(6.dp)).padding(4.dp),
                 horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
                 if(tray.isEmpty()&&p==null)Slip(if(f.river?.deal?.loading==true)"今日·备货" else "今日",true){send("今日")}
+                if(tray.isEmpty()&&p==null&&(f.river?.shrine?.lastGift?:-1)>=0)Slip("小院"){send("小院")}
                 if(stage<5&&p==null)Slip("自由游玩"){send("自由游玩")}
                 if(stage==5&&p==null)Slip("河湾志"){send("河湾志")}
-                if(p!=null)Slip("全街"){send("全街")}
+                if(p!=null){Slip("全街"){send("全街")};Slip("小传",true){send("小传")}}
                 if(stage>=1)Slip(if(tray=="人物")"收起" else p?.name?:"人物",tray=="人物"||p!=null){send("人物")}
                 if(stage>=3&&f.river?.deal?.open==true&&tray!="更多")Slip(f.river?.deal?.label?:"订单"){send("订单")}
                 if(stage>=2)Slip("账簿"){send("账簿")}

@@ -40,6 +40,7 @@ try{
    const load=async r=>{
      await p.evaluate(([k,v])=>sessionStorage.setItem(k,v),[riverKey,r.encode()])
      await p.reload()
+     if(r.shrine.pending>=0){await p.click('#guestBye');r.shrine.waiting[r.shrine.pending]=0}
      await p.waitForSelector('#fairClock')
      await p.waitForTimeout(420)
    }

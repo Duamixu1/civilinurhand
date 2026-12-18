@@ -48,7 +48,7 @@ internal class Village(private val save:(String)->Unit={}){
             if(it.guest>=0)return
         }
         for(p in f.people){
-            val other=f.people.filter{it!==p&&it!==guest&&it.job<0&&it.cash<it.food+it.cost}
+            val other=f.people.filter{it!==p&&it!==guest&&f.river?.shrine?.mealsFor?.get(it.id)!=f.day&&it.job<0&&it.cash<it.food+it.cost}
                 .maxByOrNull{favors[4*p.id+it.id]*10+bond(p.id,it.id)}?:continue
             val k=4*p.id+other.id
             if(p.job<0||p.cash<=p.food+p.debt+1||f.meals<=0)continue

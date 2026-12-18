@@ -14,6 +14,12 @@ globalThis.OffscreenCanvas??=class {
 if(!process.argv.includes('--web')){
  const dir="app/src/main/assets/"
  fs.mkdirSync(dir,{recursive:true})
+ const garden=(await import('./court-view.js')).gardenAssets()
+ for(const [name,model] of Object.entries(garden)){
+   const data=await new GLTFExporter().parseAsync(model,{binary:true})
+   fs.writeFileSync(dir+name+'.glb',new Uint8Array(data))
+ }
+ if(process.argv.includes('--garden'))process.exit(0)
  const props=(await import('./river-art.mjs')).riverProps()
  const assets=process.argv.includes('--river')?props:{...models(true),...props}
  if(!process.argv.includes('--river')&&!process.argv.includes('--actors')){

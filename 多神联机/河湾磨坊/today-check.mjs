@@ -45,7 +45,7 @@ try{
    await p.addInitScript(([key,save])=>{if(!localStorage.getItem(key))localStorage.setItem(key,save)},[riverKey,dayTwo(true).encode()])
    await p.goto(new URL('河湾磨坊.html',import.meta.url).href)
    const click=id=>p.click('#'+id)
-   await click('continueGame');await click('dayOpen')
+   await click('continueGame');await click('guestBye');await click('dayOpen')
    assert.match(await p.innerText('#dayBook'),/补好了船/)
    await click('dayGo');await p.click('[data-i="1"].choice');await click('signOrder')
    await click('dayOpen')

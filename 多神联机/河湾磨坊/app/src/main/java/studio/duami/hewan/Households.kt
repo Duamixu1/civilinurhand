@@ -80,6 +80,8 @@ internal class Households(val village:Village?=null){
     }
     fun assist(j:Int,step:Float=1f,manual:Boolean=true):Boolean{
         if(!available(j)||step<=0f)return false
+        val waiting=river?.story?.gate(this)?:-1
+        if(manual&&waiting>=0&&waiting!=j)return false
         help[j]=min(1f,help[j]+step)
         if(help[j]<1)return false
         assistedAt[j]=time
@@ -92,7 +94,7 @@ internal class Households(val village:Village?=null){
             }
             2->say("给"+orders[2]!!.name+"搭了把手，多卸一篓，添一份饭。")
         }
-        if(manual){river?.journey?.aid(this,j);river?.story?.aid(this,j)}
+        if(manual){river?.journey?.aid(this,j);river?.story?.aid(this,j);river?.shrine?.answer(this,j)}
         return true
     }
     fun payee()=people.firstOrNull{it.paid&&time-(18-2*it.job)<1.85}
@@ -207,6 +209,9 @@ internal class Households(val village:Village?=null){
         river?.works?.feed(this)
         village?.supper(this)
         for(p in people){
+            if(river?.shrine?.mealsFor?.get(p.id)==day){
+                p.ate=true;p.meals++;served++;post(p,0,"土地留饭");say(p.name+"吃了你留的那碗饭。");continue
+            }
             if(p===guest){
                 served++;p.ate=true;p.meals++;post(p,0,"磨坊请饭")
                 say(p.name+"端起了你帮磨的那一碗，省了 "+p.food+" 文。")

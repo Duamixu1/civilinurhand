@@ -70,7 +70,7 @@ internal class Shops {
             }else r.receive(i,true)
             if(i==0)milkAt=now(f)+12 else tofuAt=now(f)+12
             r.journey.note(food[i]+" · "+route)
-            made[i]++;stage[i]=0
+            made[i]++;stage[i]=0;r.shrine.delivery(f,i,route)
         }else{
             if(stage[i]==0){
                 val buy=f.beans<=1

@@ -16,8 +16,8 @@ android {
         manifestPlaceholders["millLabel"] = if (folk) "四家生计" else if (preview) "差一文" else "河湾磨坊"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "2.3.0-preview.1"
+        versionCode = 32
+        versionName = "2.7.0-preview.2"
         ndk { abiFilters.add("arm64-v8a") }
     }
 

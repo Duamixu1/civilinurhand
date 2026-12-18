@@ -14,6 +14,10 @@ export class FirstDay {
  when=0
  begin(){this.started=this.guided=true}
  first(f){return this.started&&f.day===1}
+ pace(f){
+   if(!this.guided||!this.first(f))return 1
+   return f.time<5.3?3:f.time<14.2?4:1
+ }
  gate(f){
    if(!this.guided||!this.first(f))return -1
    if(f.time>=5.4&&f.available(0))return 0
@@ -25,7 +29,7 @@ export class FirstDay {
    if(!this.guided)return 5
    if(f.day>=3)return 5
    if(f.day===2)return 4
-   if(f.phase>=6||f.phase>=3&&f.river.receipts>0)return 3
+   if(f.phase>=6)return 3
    if(f.phase>=3)return 2
    return this.visits.some(Boolean)?1:0
  }
@@ -47,6 +51,7 @@ export class FirstDay {
    f.post(f.people[0],this.earned,this.cargo?'捎豆三文、卸篓赏一文':'清晨捎豆')
  }
  night(f){
+   f.river.shrine.night(f)
    const {life:a,neighbors:n}=f.river
    if(a.opened[3]&&f.people[3].got&&a.opened[3]<f.day&&this.tea!==7){
      const p=f.people.slice(0,3).filter(p=>!(this.tea&(1<<p.id))).sort((x,y)=>x.cash-x.debt-y.cash+y.debt)[0]
@@ -74,11 +79,13 @@ export class FirstDay {
  history(i){return goals.slice(i*3,i*3+3).map((s,k)=>(this.dates[i*3+k]?'第'+this.dates[i*3+k]+'日':'待圆')+' · '+s)}
  line(f){
    const t=f.time,p=f.people[0]
+   const wish=f.river?.shrine.line(f)
+   if(wish)return wish
    if(this.guided&&this.first(f)){
      const tip=['长根在断桥边等你。按住河面，或点「搭桥」。','桂婆没赶上活。推一圈磨，给她留碗饭。','船靠岸了。把货篓拖向岸边，或点「卸船」。'][this.gate(f)]
      if(tip)return tip
      if(t<2.7)return '跟着挑豆的长根，去河边看看。'
-     if(t>=14.2&&t<18&&f.help[1]===1)return '饭留好了。去煮一锅豆浆，卖给船家还是留给街坊？'
+
    }
    if(this.started&&f.day===2&&t<4)return lines[p.got?13:12]
    if(f.day===2&&this.visits.reduce((a,b)=>a+b,0)>=2&&t>=4&&t<5.4)return lines[14]

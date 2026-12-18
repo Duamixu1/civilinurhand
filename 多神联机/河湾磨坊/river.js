@@ -1,3 +1,4 @@
+import {Shrine} from './shrine.js'
 import {FirstDay} from './first-day.js'
 import {Lineage} from './lineage.js'
 import {Shops} from './shops.js'
@@ -18,7 +19,7 @@ export class River{
    this.g=new Mill()
    this.g.river=this
    f.river=this
-   this.story=new FirstDay()
+   this.story=new FirstDay();this.shrine=new Shrine()
    this.life=new Lineage()
    this.shops=new Shops()
    this.neighbors=new Neighbors()
@@ -55,7 +56,7 @@ export class River{
    for(const p of f.people){
      if(p.job<0||p.cash<=p.food+p.debt+1||!f.meals)continue
      const score=o=>this.favors[4*p.id+o.id]*10+this.ties[this.pair(p,o)]
-     const o=f.people.filter(o=>o!==p&&o!==guest&&o.job<0&&o.cash<o.food+o.cost).sort((a,b)=>score(b)-score(a))[0]
+     const o=f.people.filter(o=>o!==p&&o!==guest&&this.shrine.mealsFor[o.id]!==f.day&&o.job<0&&o.cash<o.food+o.cost).sort((a,b)=>score(b)-score(a))[0]
      if(!o)continue
      const k=4*p.id+o.id
      if(!this.favors[k]&&this.ties[this.pair(p,o)]<2&&!(p.id===3&&o.miss))continue
@@ -75,7 +76,7 @@ export class River{
  }
  play(dt){
    if(this.story.gate(this.f)>=0)return
-   this.tick(this.story.guided&&this.story.first(this.f)&&this.f.time<5.3?dt*3:dt)
+   this.tick(dt*this.story.pace(this.f))
  }
  tick(dt){
    if(dt<=0)return
@@ -171,7 +172,7 @@ export class River{
       ![0,1].includes(meta.hopper)||mill.day!==null||mill.market.sent>mill.cups)throw Error('河湾存档无效')
    for(const k of Object.keys(r))if(k!=='g'&&k!=='f')r[k]=meta[k]
    r.deal=Orders.read(meta.deal)
-   r.story=FirstDay.read(meta.story)
+   r.story=FirstDay.read(meta.story);r.shrine=Shrine.read(meta.shrine)
    r.life=Lineage.read(meta.life)
    r.shops=Shops.read(meta.shops)
    r.neighbors=Neighbors.read(meta.neighbors)

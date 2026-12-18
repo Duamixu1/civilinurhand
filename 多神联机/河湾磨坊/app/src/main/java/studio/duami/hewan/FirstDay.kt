@@ -15,6 +15,12 @@ internal class FirstDay {
     var at=0.0
     fun begin(){started=true;guided=true}
     fun first(f:Households)=started&&f.day==1
+    fun pace(f:Households)=when{
+        !guided||!first(f)->1f
+        f.time<5.3->3f
+        f.time<14.2->4f
+        else->1f
+    }
     fun gate(f:Households):Int=when{
         !guided||!first(f)->-1
         f.time>=5.4&&f.available(0)->0
@@ -25,7 +31,7 @@ internal class FirstDay {
     fun stage(f:Households)=when{
         !guided||f.day>=3->5
         f.day==2->4
-        f.phase>=6||f.phase>=3&&(f.river?.receipts?:0)>0->3
+        f.phase>=6->3
         f.phase>=3->2
         visits.any{it>0}->1
         else->0
@@ -46,6 +52,7 @@ internal class FirstDay {
         f.post(f.people[0],earned,if(cargo)"捎豆三文、卸篓赏一文" else "清晨捎豆")
     }
     fun night(f:Households){
+        f.river?.shrine?.night(f)
         val r=requireNotNull(f.river)
         val a=r.life
         val n=r.neighbors
@@ -73,6 +80,7 @@ internal class FirstDay {
     }
     fun history(i:Int)=(3*i..3*i+2).map{(if(dates[it]>0)"第"+dates[it]+"日" else "待圆")+" · "+goals[it]}
     fun line(f:Households):String{
+        f.river?.shrine?.line(f)?.takeIf{it.isNotEmpty()}?.let{return it}
         val t=f.time
         val p=f.people[0]
         if(guided&&first(f)){
@@ -82,7 +90,7 @@ internal class FirstDay {
                 1->return "桂婆没赶上活。捏住磨柄转一圈，给她留碗饭。"
             }
             if(t<2.7)return "跟着挑豆的长根，去河边看看。"
-            if(t>=14.2&&t<18&&f.help[1]==1f)return "饭留好了。去煮一锅豆浆，卖给船家还是留给街坊？"
+
         }
         if(started&&f.day==2&&t<4)return lines[if(p.got>0)13 else 12]
         if(f.day==2&&visits.sum()>=2&&t>=4&&t<5.4)return lines[14]
