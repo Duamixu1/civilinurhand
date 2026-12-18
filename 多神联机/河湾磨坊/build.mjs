@@ -14,6 +14,8 @@ globalThis.OffscreenCanvas??=class {
 if(!process.argv.includes('--web')){
  const dir="app/src/main/assets/"
  fs.mkdirSync(dir,{recursive:true})
+ if(process.argv.includes("--town")||process.argv.length===2)await import("./pico-town.mjs")
+ if(process.argv.includes("--town"))process.exit(0)
  const garden=(await import('./court-view.js')).gardenAssets()
  for(const [name,model] of Object.entries(garden)){
    const data=await new GLTFExporter().parseAsync(model,{binary:true})

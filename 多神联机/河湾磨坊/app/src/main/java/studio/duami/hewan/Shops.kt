@@ -70,7 +70,7 @@ internal class Shops {
             }else r.receive(i,true)
             if(i==0)milkAt=now(f)+12 else tofuAt=now(f)+12
             r.journey.note(food[i]+" · "+route)
-            made[i]++;stage[i]=0;r.shrine.delivery(f,i,route)
+            r.townLife.help(r,i+2);made[i]++;stage[i]=0;r.shrine.delivery(f,i,route)
         }else{
             if(stage[i]==0){
                 val buy=f.beans<=1
@@ -88,7 +88,9 @@ internal class Shops {
     fun trade(r:River,i:Int,served:Boolean,landed:Boolean){
         val f=r.f
         if(served&&counter[i]>0){
-            val amount=price(i)
+            val owner=if(i==0)7 else 6
+            r.townLife.help(r,owner)
+            val amount=if(r.townLife.live[owner]==0)(price(i)+1)/2 else price(i)
             counter[i]--;sold[i]++;r.sale(amount)
             last=buyer[i]+"卖出"+food[i]+"，收 "+amount+" 文"
             if(paidDay!=f.day&&f.phase in 1..5){

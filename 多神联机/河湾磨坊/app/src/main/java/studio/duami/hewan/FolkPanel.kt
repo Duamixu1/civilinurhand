@@ -398,7 +398,6 @@ internal fun Households.tale(p:Neighbor?):String{
             }else if(tray=="更多"){
                 if(stage>=3)GameText(if(stage>=4)"商帖放朱印签单 · 木料送到工地" else "捏起商帖放到朱印上签单",color=paper,fontSize=15.sp,modifier=Modifier.background(ink).padding(5.dp))
                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    if(stage<5&&p!=null)Slip("自由游玩"){send("自由游玩")}
                     if(stage>=4)Slip("营造"){send("营造")}
                     if(stage>=2)Slip("逛街"){send("逛街")}
                     if(stage>=3)Slip(f.river?.deal?.label?:"订单"){send("订单")}
@@ -419,13 +418,16 @@ internal fun Households.tale(p:Neighbor?):String{
             Row(Modifier.background(ink,RoundedCornerShape(6.dp)).padding(4.dp),
                 horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
                 if(tray.isEmpty()&&p==null)Slip(if(f.river?.deal?.loading==true)"今日·备货" else "今日",true){send("今日")}
-                if(tray.isEmpty()&&p==null&&(f.river?.shrine?.lastGift?:-1)>=0)Slip("小院"){send("小院")}
-                if(stage<5&&p==null)Slip("自由游玩"){send("自由游玩")}
-                if(stage==5&&p==null)Slip("河湾志"){send("河湾志")}
+                if(tray=="更多"&&(f.river?.shrine?.lastGift?:-1)>=0)Slip("小院"){send("小院")}
+                if(stage<5&&tray=="更多")Slip("自由游玩"){send("自由游玩")}
+                if(stage==5&&tray=="更多")Slip("河湾志"){send("河湾志")}
                 if(p!=null){Slip("全街"){send("全街")};Slip("小传",true){send("小传")}}
-                if(stage>=1)Slip(if(tray=="人物")"收起" else p?.name?:"人物",tray=="人物"||p!=null){send("人物")}
+                if(p==null&&f.river?.townLife?.let{it.invite>=0||it.leaving>=0||it.pending>=0}==true&&tray.isEmpty())
+                    Slip("街坊来信",true){send("街坊")}
+                else if(p==null&&tray=="更多")Slip("花名册"){send("开册")}
+                if(stage>=1)Slip(if(tray=="人物")"收起" else p?.name?:"跟看",tray=="人物"||p!=null){send("人物")}
                 if(stage>=3&&f.river?.deal?.open==true&&tray!="更多")Slip(f.river?.deal?.label?:"订单"){send("订单")}
-                if(stage>=2)Slip("账簿"){send("账簿")}
+                if(stage>=2&&tray=="更多")Slip("账簿"){send("账簿")}
                 if(frozen&&tray.isEmpty())Slip("继续",true){send("继续")}
                 Slip(if(tray=="更多")"收起" else "更多",tray=="更多"){send("更多")}
             }

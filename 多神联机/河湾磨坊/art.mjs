@@ -8,7 +8,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {routes} from './market.js'
 import {southBank} from './south.mjs'
 import {westLake} from './west-lake.mjs'
-export function models(rig=false){
+export function models(rig=false,walkingVisitors=false){
  let seed=711, parts={}, pieces=[]
  const r=()=> (seed=seed*16807%2147483647)/2147483647, pick=a=>a[Math.floor(r()*a.length)]
  const {sin,cos,PI}=Math, V=(...a)=>new T.Vector3(...a)
@@ -566,8 +566,10 @@ export function models(rig=false){
  save('street')
  function resident(coat,cap,hair=false,job=''){
    for(const s of [-1,1]){
-     cyl(.31*s,.63,.12*s,.21,.25,1.14,ink,7)
-     lump(.31*s,.15,.13+.12*s,.26,.17,.39,dark)
+     if(!walkingVisitors){
+       cyl(.31*s,.63,.12*s,.21,.25,1.14,ink,7)
+       lump(.31*s,.15,.13+.12*s,.26,.17,.39,dark)
+     }
      if(job==='press'){
        rod([.49*s,2.48,0],[.84*s,2.6,.61],.31,coat)
        lump(.84*s,2.59,.6,.31,.43,.34,coat)

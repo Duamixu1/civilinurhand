@@ -8,6 +8,7 @@ import kotlin.reflect.KMutableProperty0
 internal class River(val f:Households=Households(Village())){
     val g=Mill()
     val story=FirstDay()
+    val townLife=TownLife()
     val shrine=Shrine()
     val life=Lineage()
     val shops=Shops()
@@ -41,7 +42,7 @@ internal class River(val f:Households=Households(Village())){
             }else f.say("饭已备足，过客买走"+food+"，收"+price+"文。")
         }
     }
-    fun sale(n:Int){receipts+=n;f.till+=n}
+    fun sale(n:Int){townLife.week+=n;receipts+=n;f.till+=n}
     fun play(dt:Float){
         if(story.gate(f)>=0)return
         tick(dt*story.pace(f))
@@ -93,7 +94,7 @@ internal class River(val f:Households=Households(Village())){
         val before=f.time
         f.advance(f.seconds(dt,1))
         if(before<22&&f.time>=22)neighbors.finish(f)
-        if(f.day!=day){journey.dawn();deal.endDay();shops.dawn();works.dawn(f.day)}
+        if(f.day!=day){townLife.dawn(this);journey.dawn();deal.endDay();shops.dawn();works.dawn(f.day)}
     }
 
     // Read and write the same explicit list. Never persist tracked hands, scene nodes
@@ -193,6 +194,14 @@ internal class River(val f:Households=Households(Village())){
             if(!read||data.has("diary"))fields("diary",j::notes,j::yesterday)
             fields("journey",j::help,j::delivery,j::plan,j::start,j::paidDay,j::count,j::trade,j::care,j::last)
             require(j.plan in 0..2&&j.count in 0..4&&j.start>=0&&(j.plan==0)==(j.start==0)&&minOf(j.trade,j.care,j.paidDay)>=0)
+        }
+        if(!read||data.has("townLife")){
+            val t=townLife
+            fields("townLife",t::week,t::lastRank,t::fairs,t::invite,t::second,t::leaving,t::need,t::remaining,t::pending,t::thanks,t::prize)
+            ints("townBond",t.bond);ints("townTalk",t.talked);ints("townTopic",t.topic);ints("townGift",t.gifted)
+            ints("townHelp",t.helped);ints("townHere",t.live);ints("townRivals",t.rivals);ints("townRanks",t.results)
+            ints("townExtra",shrine.extra)
+            require(t.bond.all{it in 0..125}&&t.live.all{it in 0..1}&&t.pending in -1..7&&t.leaving in -1..13)
         }
         if(!read||data.has("landGod")){
             val s=shrine

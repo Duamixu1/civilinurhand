@@ -54,6 +54,8 @@ internal class Shrine {
     var route=""
     var lastGift=-1
     var blessed=0
+    val extra=IntArray(20)
+    fun count(i:Int)=if(days[i]==0)0 else 1+extra[i]-(if(cells[i]>0)1 else 0)
     val days=IntArray(20)
     val cells=IntArray(20)
     val turns=IntArray(20)
@@ -81,6 +83,7 @@ internal class Shrine {
     fun answer(f:Households,j:Int){
         if(prayed[j]==f.day)return
         prayed[j]=f.day
+        f.river?.let{it.townLife.help(it,listOf(0,1,4)[j])}
         val magic=blessed==j+1
         incense=if(magic)incense-2 else minOf(9,incense+1+sets.indices.count{complete(it)})
         f.river?.journey?.note((if(magic)"借香火 · " else "亲手 · ")+listOf("搭桥送豆","给"+(f.guest?.name?:"街坊")+"留饭","托篓卸货")[j])
@@ -117,10 +120,11 @@ internal class Shrine {
     }
     fun free(c:Int)=c in 1..49&&c !in 3..5&&c !in cells
     fun place(i:Int,c:Int):Boolean{
-        if(i !in cells.indices||days[i]==0||cells[i]>0||!free(c))return false
+        if(i !in cells.indices||count(i)<=0||cells[i]>0||!free(c))return false
         cells[i]=c;return true
     }
     fun validate(){
+        require(extra.indices.all{extra[it]>=-1&&count(it)>=0})
         require(talks.all{it>=0}&&chatted.all{it>=0}&&mealsFor.all{it>=0}&&heard.all{it in 0..13}&&lastLine.all{it in 0..12})
         require(days.indices.all{giver[it] in 0..4&&lineId[it] in 0..12&&waiting[it] in 0..1&&(waiting[it]==0||days[it]>0&&giver[it]>0)})
         require(incense in 0..9&&lastGift in -1..19&&days.all{it>=0}&&turns.all{it in 0..3}&&prayed.all{it>=0}&&blessed==0)
