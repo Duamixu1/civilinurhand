@@ -2,7 +2,8 @@ import {chromium} from 'playwright'
 import {PNG} from 'pngjs'
 import {strict as check} from 'node:assert'
 import {Mill} from './play.js'
-import {Town,VILLAGERS,ITEMS,KEY,QUESTS,TUT_DONE,SPOTS,HOUR,DAYMS,AWAY_CAP,SETS} from './god.js'
+import {PEOPLE,script} from './folk.js'
+import {Town,VILLAGERS,TRAVELERS,villager,RECALL,RIVALS,ITEMS,KEY,QUESTS,TUT_DONE,SPOTS,HOUR,DAYMS,AWAY_CAP,SETS} from './god.js'
 import fs from 'node:fs'
 fs.mkdirSync('proof',{recursive:true})
 const regions=JSON.parse(fs.readFileSync('app/src/main/assets/west-lake.json'))
@@ -210,6 +211,75 @@ const SHOPS=['tofu','port','teahouse','winehouse']
  t.lift(0)
  check(!t.hasSet('farm'));check.equal(t.items.beans,2);check.equal(t.price(0,false),plain)
 }
+// 居民：档案齐全；来上供的排队等你见；每天头一回聊天涨好感；每颗心讲一段心事，不重复讲。
+{
+ for(const v of [...VILLAGERS,...TRAVELERS]){
+   const p=PEOPLE[v.id]
+   check(p.bio&&p.story.length===5&&p.chat.length>=3&&p.offer.length===3&&p.life.length===3&&p.love&&p.rumor,v.id)
+   check(p.chat.every(c=>c.r.length===2&&c.r.every(([a,b,n])=>a&&b&&n>0)),v.id)
+   check([...v.loves,...v.gives].every(i=>ITEMS.some(x=>x.id===i)),v.id)
+ }
+ const t=new Town({built:[...SHOPS]})
+ t.offer('cook',1);check.equal(t.callers.length,0,'nobody calls before the tutorial ends')
+ t.welcome();t.skipTutorial();t.clockTo(new Date(2026,11,17,14,0).getTime())
+ for(let i=0;i<6;i++)t.offer('cook',1)
+ check.equal(t.callers.length,3,'casual callers are capped')
+ const c=t.callers[0],s=t.scene(c)
+ check(s.item===c.item&&s.beats.length===2&&s.beats[0].text.includes(c.what))
+ t.callers=[]
+ const talk=t.scene({who:'cook',kind:'talk'}),b=talk.beats.find(b=>b.replies)
+ const before=t.points.cook
+ check(t.reply('cook',b.topic,0).n>0&&t.points.cook>before)
+ const once=t.points.cook
+ t.reply('cook',1,0);check.equal(t.points.cook,once,'only the first chat of the day counts')
+ t.raise('master',60,'')
+ check.deepEqual(t.callers.filter(c=>c.who==='master').map(c=>c.heart),[1,2])
+ t.raise('master',-40,'');t.callers=[];t.raise('master',40,'')
+ check.equal(t.callers.length,0,'a story is told once')
+ check.deepEqual(t.taste('master').likes,['ware','food']);check.deepEqual(t.taste('master').loves,[null,null])
+ t.gain('bowl');t.give('master','bowl')
+ check.deepEqual(t.taste('master').loves,['teacake','bowl'],'three hearts tell the favourites')
+ t.gain('doll');t.give('runner','doll');check.deepEqual(t.taste('runner').loves,['doll',null])
+ check(t.diary.master.some(d=>d.text.includes('粗瓷碗')))
+ const again=new Town(JSON.parse(JSON.stringify(t)))
+ check(again.talked.cook&&again.heard.master===3&&again.diary.master.length===t.diary.master.length)
+ // 生辰送礼翻倍。
+ const day=new Town();day.clockTo(new Date(2026,8,18,12,0).getTime());day.gain('cake');day.wish=null
+ check(day.isBirthday('porter'));check.equal(day.give('porter','cake').n,40)
+}
+// 赛会：夺魁，两位旅人等你挑一位；垫底，跟你生分的人来辞行，留得住也走得掉。
+{
+ const fresh=()=>{const t=new Town({built:[...SHOPS]});t.welcome();t.skipTutorial();t.clockTo(new Date(2026,11,17,14,0).getTime());return t}
+ const t=fresh();t.week=1e6;t.fair()
+ check.equal(t.results.rank,1);check.equal(t.invite.ids.length,2);check.equal(t.leaving,null)
+ const id=t.invite.ids[1]
+ check.equal(t.welcomeIn('cook'),false);check(t.welcomeIn(id)&&t.here(id)&&!t.invite)
+ check(t.callers.some(c=>c.who===id&&c.kind==='hello'))
+ check(new Town(JSON.parse(JSON.stringify(t))).here(id))
+ const {mat,cash,incense}=villager(id).daily,was=[mat&&t.mats[mat],t.cash,t.incense]
+ t.dawn();if(mat)check.equal(t.mats[mat],was[0]+villager(id).daily.n);if(cash)check.equal(t.cash,was[1]+cash)
+ const last=t=>{t.built=t.built.filter(x=>SHOPS.includes(x));t.week=-1e6;t.fair()}
+ // 至交不会走；辞行没听过，日子不算。
+ const u=fresh();u.points.maker=u.points.host=100;u.points.teaHost=30
+ last(u);check.equal(u.leaving.who,'teaHost')
+ check(RIVALS.some(r=>r.name===u.leaving.to))
+ for(const v of [...TRAVELERS,villager('maker'),villager('host'),villager('teaHost')])check(RIVALS.some(r=>r.name===PEOPLE[v.id].to),v.id)
+ for(let i=0;i<5;i++)u.dawn()
+ check(u.here('teaHost'),'nobody leaves unheard')
+ u.scene(u.callers.find(c=>c.kind==='leaving'))
+ u.raise('teaHost',10,'');check.equal(u.leaving,null);check(u.callers.some(c=>c.kind==='stay'))
+ // 没留住：店主走了，铺子半价；下届不垫底就回来，也可以托梦请回。
+ last(u);u.scene(u.callers.find(c=>c.kind==='leaving'))
+ const full=u.price(3,false)
+ for(let i=0;i<3;i++)u.dawn()
+ check(!u.here('teaHost')&&!u.open(3)&&u.price(3,false)<full)
+ check(u.callers.some(c=>c.kind==='letter'&&script(u,c).letter))
+ const v=new Town(JSON.parse(JSON.stringify(u)));check(!v.here('teaHost'))
+ v.incense=RECALL-1;check(!v.recall('teaHost'));v.incense=RECALL;check(v.recall('teaHost')&&v.here('teaHost'))
+ u.week=0;u.rivals[0].week=-1e6;u.fair();check(u.here('teaHost'))
+ // 镇子的根不走。
+ const w=new Town();w.welcome();w.skipTutorial();w.clockTo(new Date(2026,11,17,14,0).getTime());last(w);check.equal(w.leaving,null)
+}
 // 求签：每天一次，好签给当天的好运。
 {
  const t=new Town();t.welcome();t.skipTutorial()
@@ -396,6 +466,57 @@ try{
   check(await page.locator('#court').isHidden())
   check(await page.locator('#hud').isVisible())
   check.equal(JSON.parse(await page.evaluate(k=>localStorage.getItem(k),KEY)).court.length,3)
+  check.deepEqual(errors,[])
+  await page.close()
+ }
+ // 居民：夺魁后挑一位旅人；上供时切到庙前当面说话，回一句话涨好感；档案里看得到来历和心事；送礼切过去看反应。
+ for(const [w,h] of [[1280,800],[390,844],[714,402]]){
+  const page=await browser.newPage({viewport:{width:w,height:h},isMobile:w<900,hasTouch:w<900})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.addInitScript(([key,save])=>{if(!localStorage.getItem(key))localStorage.setItem(key,save)},[KEY,JSON.stringify({greeted:true,tut:7,quest:6,built:SHOPS,newcomers:['xing'],
+    invite:{ids:['liang','gu']},points:{ferryman:130},visitCarry:.99,items:{cake:1},seen:{cake:true},at:new Date(2026,11,17,12,0).getTime()})])
+  await page.clock.setFixedTime(FIXED)
+  await page.goto(new URL('./河湾磨坊.html',import.meta.url).href)
+  await page.click('#awayOk')
+  await page.click('#showPlaces');await page.click('#goTown')
+  await page.waitForSelector('#inviteDlg[open]')
+  check.equal(await page.locator('.iv').count(),2)
+  await page.click('[data-in="liang"]')
+  await page.waitForSelector('#talk:not([hidden]) #talkNext:not([hidden])',{timeout:30000})
+  check.equal(await page.textContent('#talkName'),'梁木匠')
+  check(await page.locator('#hud').isHidden())
+  await page.waitForTimeout(900)
+  const card=await page.locator('#talkCard').boundingBox()
+  check(card.x>=0&&card.x+card.width<=w&&card.y>0&&card.y+card.height<=h)
+  await page.screenshot({path:'proof/居民对话'+w+'.png'})
+  // 等着的一位位见完，有回法就回一句。
+  for(let i=0;i<12&&await page.evaluate(()=>document.body.classList.contains('inTalk'));i++){
+    await page.waitForFunction(()=>!document.body.classList.contains('inTalk')||document.querySelector('#talkReplies button')||!document.getElementById('talkNext').hidden)
+    const reply=page.locator('#talkReplies button')
+    if(await reply.count()){await reply.first().click();check((await page.textContent('#talkGain')).includes('好感 +'))}
+    else if(await page.locator('#talkNext').isVisible())await page.click('#talkNext')
+    await page.waitForTimeout(350)
+  }
+  check(await page.locator('#hud').isVisible())
+  await page.click('#hud');await page.waitForSelector('#templeDlg[open]')
+  await page.click('#tab_folk')
+  check.equal(await page.locator('.folk > li').count(),10)
+  await page.click('[data-see="porter"]')
+  check((await page.innerText('.card')).includes('山脚豆子坡'))
+  check.equal(await page.locator('.story li').count(),5)
+  await page.waitForTimeout(300)
+  await page.screenshot({path:'proof/居民档案'+w+'.png'})
+  await page.click('[data-who="porter"]');await page.click('[data-give="cake"]')
+  await page.waitForFunction(()=>document.getElementById('talkTitle').textContent==='收礼'&&!document.getElementById('talkNext').hidden)
+  await page.waitForTimeout(300);await page.click('#talkNext')
+  while(await page.evaluate(()=>document.body.classList.contains('inTalk'))){if(await page.locator('#talkNext').isVisible())await page.click('#talkNext').catch(()=>{});await page.waitForTimeout(200)}
+  await page.waitForSelector('#templeDlg[open]')
+  check((await page.innerText('.diary')).includes('桂花糖糕'))
+  await page.click('[data-back]');await page.click('[data-talk="cook"]')
+  await page.waitForFunction(()=>document.getElementById('talkName').textContent==='柳三娘')
+  await page.waitForSelector('body.inTalk',{state:'attached'});await page.click('#talkSkip')
+  await page.waitForSelector('#templeDlg[open]')
   check.deepEqual(errors,[])
   await page.close()
  }

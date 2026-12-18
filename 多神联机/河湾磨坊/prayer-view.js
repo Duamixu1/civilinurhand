@@ -3,6 +3,8 @@ import {Sparkles,HandHelping,createElement} from 'lucide'
 import {PRAYERS,villager,item,HOME,MATS,span} from './god.js'
 
 // 祈愿泡泡挂在居民头顶，按相机投影到屏幕上。点开可以亲手去帮，或者花香火施神迹。
+// 赛会之后镇上的来去。
+const moved=m=>!m?'':[m.invite&&'有旅人听说了河湾的名声，想搬来住。',m.leaving&&villager(m.leaving).name+'看着榜单，起了走的念头……',m.back?.length&&m.back.map(id=>villager(id).name).join('、')+'回来了。'].filter(Boolean).join('')
 export function prayerView(town,{m,cam,go,visible,burst}){
  document.body.insertAdjacentHTML('beforeend',`<div id="prayers"></div><div id="pops"></div>
  <div id="prayPop" hidden><p class="pWho"></p><p class="pText"></p><p class="pHow"></p><div class="pBtns"><button id="prayGo"></button><button id="prayCast"></button></div></div>
@@ -87,7 +89,7 @@ export function prayerView(town,{m,cam,go,visible,burst}){
  function fair(r){
    $('fairTitle').textContent='第 '+r.fair+' 届赛会：'+HOME+'第 '+r.rank+' 名'
    $('fairRows').innerHTML=r.rows.map(x=>`<li class="${x.home?'home':''}"><span>${x.rank}</span><b>${x.name}</b><small>${x.god}</small><em>${x.score}</em></li>`).join('')
-   $('fairPrize').textContent='得'+item(r.prize).name+'，香火 +'+r.incense+'。'+(r.rank===1?'八镇之首，河湾的名声传开了！':r.rank<=3?'差一点就是魁首。':'下一届再争。')
+   $('fairPrize').textContent='得'+item(r.prize).name+'，香火 +'+r.incense+'。'+(r.rank===1?'八镇之首，河湾的名声传开了！':r.rank<=3?'差一点就是魁首。':'下一届再争。')+moved(r.move)
    if(!$('fairDlg').open)$('fairDlg').showModal()
  }
  $('fairOk').onclick=()=>$('fairDlg').close()

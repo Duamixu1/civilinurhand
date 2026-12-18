@@ -16,6 +16,7 @@ import {hud} from './hud.js'
 import {cinematic,coach,board,pickups,lotView} from './story-view.js'
 import {prayerView} from './prayer-view.js'
 import {courtView} from './court-view.js'
+import {folkView} from './folk-view.js'
 const $=id=>document.getElementById(id), canvas=document.querySelector('canvas')
 const render=new T.WebGLRenderer({canvas,antialias:true})
 render.shadowMap.enabled=true;render.shadowMap.type=T.PCFSoftShadowMap
@@ -38,6 +39,7 @@ if(query.has('fresh')){
 const town=Town.load(localStorage,SAVE)
 town.quiet=query.has('quiet')
 if(clock.news)town.newsAfter=0
+clock.onTown?.(town)
 const decor=townDecor(scene,m)
 const saveTown=()=>town.save(localStorage,SAVE)
 setInterval(saveTown,5000)
@@ -154,7 +156,12 @@ points.forEach((id,i)=>$(id).onclick=()=>southAct(i))
 const pages=[['godFolk',Users,'居民','folk'],['godGifts',Gift,'供品','gifts'],['godWorks',Landmark,'建设','works'],['godFair',Trophy,'赛会','fair']]
 document.querySelector('footer').insertAdjacentHTML('beforeend',pages.map(([id,,label])=>`<button id="${id}" title="${label}" hidden></button>`).join(''))
 const court=courtView(town,{onChange:saveTown})
-const temple=shrineUI(town,{onChange:saveTown,onIntro:()=>opening(),onLot:()=>lots.show(),onCourt:()=>{stop();court.open()}})
+const temple=shrineUI(town,{onChange:saveTown,onIntro:()=>opening(),onLot:()=>lots.show(),onCourt:()=>{stop();court.open()},
+ face:id=>folk.face(id),onTalk:(id,after)=>folk.talk(id,after),onGift:(id,r,after)=>folk.thank(id,r,after),onInvite:()=>folk.invite()})
+// 居民来庙前说话：手上没活、没有别的窗口开着时才切过去；说话时镇上的事先停一停。
+const folk=folkView(town,{m,scene,cam,tone:(f,t)=>tone(f,t),onChange:saveTown,onStart:()=>stop(),visible:()=>!overview&&!busy&&!cine.on&&!g.inside&&!court.on,
+ free:()=>!overview&&!busy&&!cine.on&&!court.on&&owner==null&&!hold&&!g.palm&&!town.news&&!document.querySelector('dialog[open]')&&$('summary').hidden&&$('prayPop').hidden})
+folk.shrine=decor.shrine
 const prayers=prayerView(town,{m,cam,go:i=>{stop();visit(i)},visible:()=>!overview&&!busy&&!cine.on,burst:(p,c)=>decor.burst(p,c)})
 const cine=cinematic(cam,{burst:(p,c=0xffd36b)=>decor.burst(p,c),onDone:()=>{
  const first=!town.greeted
@@ -175,10 +182,10 @@ const tutor=coach(town,{onDone:saveTown,find:at=>{
 const SITES={tofu:[55,3,6.4],port:[16,1.5,36],teahouse:[-19,3,36],winehouse:[41,3,36],shrine2:[SHRINE[0],2.5,SHRINE[2]],shrine3:[SHRINE[0],2.5,SHRINE[2]],
  lanterns:[29,5,6],yard:[15,2,51],peach:[41,2,54],gate:[-15,4,51.5]}
 function party(e){
- const at=SITES[e.id];if(!at||overview||cine.on)return
+ const at=e.id==='home'?folk.home(e.who):SITES[e.id];if(!at||overview||cine.on)return
  stop();if(g.inside){g.inside=false;updateUI()}
  const back={pos:cam.position.toArray(),at:ctrl.target.toArray()}
- cine.celebrate(performance.now(),back,at,{small:'恭喜',big:e.name+(e.shop?' 开张':' 落成'),sub:e.shop?'开张大吉，生意兴隆':'河湾又添了一景'},()=>{ctrl.enabled=!overview;home()})
+ cine.celebrate(performance.now(),back,at,e.id==='home'?{small:'新邻居',big:e.name+' 搬来了',sub:'河湾又多了一盏灯'}:{small:'恭喜',big:e.name+(e.shop?' 开张':' 落成'),sub:e.shop?'开张大吉，生意兴隆':'河湾又添了一景'},()=>{ctrl.enabled=!overview;home()})
 }
 // 开场动画：在河湾上空拍一圈。重看也走这里。
 function opening(){
@@ -318,6 +325,7 @@ canvas.addEventListener('pointerdown',e=>{
  const tap={x:e.clientX,y:e.clientY,id:e.pointerId,time:e.timeStamp}
  if(!g.inside&&zone!==4&&pointer.intersectObject(decor.shrine,true).length){stallTap={...tap,shrine:true};return}
  if(!g.inside&&pointer.intersectObjects(Object.values(decor.plots).filter(o=>o.visible),true).length){stallTap={...tap,plot:true};return}
+ const neighbor=!g.inside&&folk.hit(pointer);if(neighbor){stallTap={...tap,neighbor};return}
  const port=!g.inside&&e.isPrimary&&(zone===3||zone===0)?portAtPointer():-1
  if(port>=0){
    stallTap={...tap,port}
@@ -366,6 +374,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])window.addEve
  if(ev==='pointerup'&&tap&&e.timeStamp-tap.time<600&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<=8){
    if(tap.shrine){zone=4;spot=-1;updateUI();home();return}
    if(tap.plot){temple.open('works');return}
+   if(tap.neighbor){folk.talk(tap.neighbor);return}
    if(tap.door){enter();return}
    if(tap.bridge){if(g.bridge)bridge();return}
    if(tap.route){route(1-g.market.next);return}
@@ -384,12 +393,13 @@ function draw(now){
  daylight()
  const old=g.bridge,spin=g.angle
  if(hold)g.push(dt*2.4)
- if(!$('restart').open){g.tick(dt);town.observe(g,dt)}
- temple.tick(now,e=>(court.take(e),prayers.take(e))||e.type==='build'&&(updateUI(),party(e),false));status.tick(now);ranks.tick(now);tutor.tick()
+ if(!$('restart').open&&!folk.on){g.tick(dt);town.observe(g,dt)}
+ temple.tick(now,e=>(court.take(e),prayers.take(e))||folk.take(e)||e.type==='build'&&(updateUI(),party(e),false));status.tick(now);ranks.tick(now);tutor.tick()
  if(!overview&&old!==g.bridge)updateUI()
  if(overview){lake.draw(g.time);prayers.tick(now);requestAnimationFrame(draw);return}
  const q=g.market
  decor.update(town,g.time,cine.on)
+ folk.stroll(g.time)
  animateMarket(q,g.time)
  southView(m,g.harbor,g.time,g.inside||zone===1||zone===2)
  decor.gate(town)
@@ -466,8 +476,8 @@ function draw(now){
  $('action').hidden=east||south||zone===4||x<30||x>innerWidth-30||y<87||y>innerHeight-127||p.z>1
  $('action').style.left=x+'px';$('action').style.top=y+'px'
  $('action').hidden||=cine.on
- if(court.on)court.render(render,now);else render.render(scene,cam)
- prayers.tick(now);picks.tick();requestAnimationFrame(draw)
+ if(folk.live)folk.render(render,now);else if(court.on)court.render(render,now);else render.render(scene,cam)
+ prayers.tick(now);picks.tick();folk.tick(now);requestAnimationFrame(draw)
 }
 ctrl.enabled=false;lake.show(true);updateUI();requestAnimationFrame(draw)
 if(!town.greeted)opening()

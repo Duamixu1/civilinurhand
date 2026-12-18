@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {ITEMS,VILLAGERS,PROJECTS,TAGS,RANKS,MATS,SPOTS,SETS,item,villager,project,HOME,span} from './god.js'
+import {ITEMS,VILLAGERS,TRAVELERS,BONDS,RECALL,PROJECTS,TAGS,RANKS,MATS,SPOTS,SETS,item,villager,project,HOME,span} from './god.js'
+import {PEOPLE} from './folk.js'
 import {itemIcon} from './court-view.js'
 
 // 土地庙和建设项目的模型，跟场景里其他物件一样是低多边形、平涂。
@@ -180,10 +181,10 @@ export function townDecor(scene,m){
      const has=id=>town.has(id)
      for(const [id,g] of Object.entries(plots))g.visible=!has(id)
      if(m.tofuShop)m.tofuShop.visible=has('tofu')
-     for(const k of ['maker','press','curds','buyer','parcel'])hidden(m[k],has('tofu'))
+     for(const k of ['maker','press','curds','buyer','parcel'])hidden(m[k],has('tofu')&&(k!=='maker'||town.here('maker')))
      for(const k of ['skiff','wake','ferryman','oar','consignment','hawker','runner','fishLoad','leafLoad','bazaar','vendor','patron','walker'])hidden(m[k],has('port'))
-     for(const k of ['winehouse','host','flame','supper','diner','fishPlate'])hidden(m[k],has('winehouse'))
-     for(const k of ['teahouse','teaHost','whisk','foam','scholar','teaCup'])hidden(m[k],has('teahouse'))
+     for(const k of ['winehouse','host','flame','supper','diner','fishPlate'])hidden(m[k],has('winehouse')&&(k!=='host'||town.here('host')))
+     for(const k of ['teahouse','teaHost','whisk','foam','scholar','teaCup'])hidden(m[k],has('teahouse')&&(k!=='teaHost'||town.here('teaHost')))
    },
    // clear：开场动画时庙前不站人，免得挡住片名镜头。
    update(town,t,clear=false){
@@ -234,35 +235,63 @@ export function townDecor(scene,m){
 const PAGES=[['folk','居民'],['gifts','供品'],['works','建设'],['fair','赛会']]
 const hearts=n=>'♥'.repeat(n)+'♡'.repeat(5-n)
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
-export function shrineUI(town,{onChange,onIntro,onLot,onCourt}={}){
+export function shrineUI(town,{onChange,onIntro,onLot,onCourt,face=()=>'',onTalk,onGift,onInvite}={}){
  document.body.insertAdjacentHTML('beforeend',`<dialog id="templeDlg" aria-labelledby="templeTitle">
  <div class="tTop"><div><h2 id="templeTitle">${HOME}土地庙</h2><p id="ledger"></p><button id="templeIntro">重看开场</button> <button id="templeLot">求签</button> <button id="templeCourt">神界小院</button></div><button id="templeClose" title="关闭" aria-label="关闭">✕</button></div>
  <div class="tTabs" role="tablist">${PAGES.map(([id,t])=>`<button role="tab" id="tab_${id}" data-page="${id}">${t}</button>`).join('')}</div>
  <div id="templeBody" role="tabpanel"></div></dialog><div id="toasts" aria-live="polite"></div>`)
  const dlg=document.getElementById('templeDlg'),body=document.getElementById('templeBody')
- let page='folk',picking=null,note={},last=''
+ let page='folk',picking=null,seeing=null,note={},last=''
  document.getElementById('templeClose').onclick=()=>dlg.close()
  document.getElementById('templeIntro').onclick=()=>{dlg.close();onIntro?.()}
  document.getElementById('templeLot').onclick=()=>{dlg.close();onLot?.()}
  document.getElementById('templeCourt').onclick=()=>{dlg.close();onCourt?.()}
  dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()})
- for(const [id] of PAGES)document.getElementById('tab_'+id).onclick=()=>{page=id;picking=null;render()}
+ for(const [id] of PAGES)document.getElementById('tab_'+id).onclick=()=>{page=id;picking=seeing=null;render()}
  const ledger=()=>`第 ${town.day} 日 · 镇财 ${town.cash} 文 · 香火 ${town.incense} · ${span(town.fairIn)}后赛会开榜`
+ // 送礼的小格子，列表和档案里都用。
+ function presents(id){
+   const inv=Object.entries(town.items),t=town.tried[id]||{}
+   return `<div class="gifts">${inv.length?inv.map(([i,n])=>{const it=item(i),m={love:'最爱',like:'喜欢',dislike:'不爱'}[t[i]]
+     return `<button data-give="${i}" class="r${it.rank}"><img alt="" src="${itemIcon(i)}">${it.name}<small>×${n}</small>${town.wish?.who===id&&town.wish.tag===it.tag?'<i>心愿</i>':m?`<i class="m${t[i]}">${m}</i>`:''}</button>`}).join(''):'<span>供桌上还没有东西。帮镇上的人做点事，他们会来上供。</span>'}</div>`
+ }
+ const actions=id=>`<div class="acts"><button class="chat" data-talk="${id}">${town.talked[id]?'再聊两句':'说说话'}</button><button class="give" data-who="${id}" ${town.gifted[id]?'disabled':''}>${town.gifted[id]?'今日已赐':'赐福'}</button></div>`
+ const progress=id=>{const h=town.hearts(id);return h>=5?100:Math.round((town.points[id]%25)*4)}
  function folk(){
-   const w=town.wish&&villager(town.wish.who)
-   const inv=Object.entries(town.items)
-   return (w?`<p class="wish">今日心愿：<b>${w.name}</b>想要<b>${TAGS[town.wish.tag]}</b>。送对了，好感翻倍，再添香火。</p>`:'<p class="wish">今天的心愿已经了了。</p>')+
-   '<ul class="folk">'+VILLAGERS.map(v=>{
+   if(seeing)return profile(seeing)
+   const w=town.wish&&villager(town.wish.who),l=town.leaving
+   const row=v=>{
+     const open=picking===v.id?presents(v.id):''
+     if(town.gone[v.id])return `<li class="away"><button class="see" data-see="${v.id}"><img alt="" src="${face(v.id)}"><span class="who"><b>${v.name}</b><span>${v.role}</span></span></button><p class="line">去了${town.gone[v.id].to}，铺子由伙计看着，只卖半价。下届赛会不垫底就会回来。</p>
+      <button class="give" data-recall="${v.id}" ${town.incense<RECALL?'disabled':''}>托梦请回（香火 ${RECALL}）</button></li>`
      if(!town.here(v.id)){const p=PROJECTS.find(p=>p.moves?.includes(v.id))
        return `<li class="away"><div class="who"><b>${v.name}</b><span>${v.role}</span></div><p class="line">还没搬来。${p?'建成「'+p.name.replace(/^开|^建/,'')+'」后搬来。':''}</p></li>`}
-     const h=town.hearts(v.id),pts=town.points[v.id],next=h>=5?1:(pts%25)/25
-     const pick=picking===v.id?`<div class="pick">${inv.length?inv.map(([id,n])=>{const it=item(id)
-       return `<button data-give="${id}" class="r${it.rank}">${it.name}<small>×${n}</small>${town.wish?.who===v.id&&town.wish.tag===it.tag?'<i>心愿</i>':''}</button>`}).join(''):'<span>供桌上还没有东西。帮镇上的人做点事，他们会来上供。</span>'}</div>`:''
-     return `<li><div class="who"><b>${v.name}</b><span>${v.role} · ${v.where}</span></div>
-      <div class="hearts" aria-label="${h} 颗心">${hearts(h)}</div><div class="bar"><i style="width:${Math.round(next*100)}%"></i></div>
-      <p class="line">${esc(note[v.id]||(h?'“'+v.lines[h===5?2:h>=3?1:0]+'”':'还不太认得你。去'+v.where+'帮帮忙吧。'))}</p>
-      <div class="meta">今日帮忙 ${town.work[v.id]}/12</div>
-      <button class="give" data-who="${v.id}" ${town.gifted[v.id]?'disabled':''}>${town.gifted[v.id]?'今日已赐':'赐福'}</button>${pick}</li>`}).join('')+'</ul>'
+     const h=town.hearts(v.id)
+     return `<li><button class="see" data-see="${v.id}" aria-label="看${v.name}的档案"><img alt="" src="${face(v.id)}"><span class="who"><b>${v.name}</b><span>${v.role} · ${v.where}</span></span></button>
+      <div class="hearts" aria-label="${h} 颗心">${hearts(h)}<small>${BONDS[h].name}</small></div>
+      <div class="bar"><i style="width:${progress(v.id)}%"></i></div>
+      <p class="line${l?.who===v.id?' worry':''}">${esc(note[v.id]||town.mood(v.id))}</p>${actions(v.id)}${open}</li>`}
+   return (town.invite?'<p class="wish callout"><span>河湾夺了魁首，有旅人想搬来，在镇口等你点头。</span><button data-invite>去见见</button></p>':'')+
+   (l&&town.here(l.who)?`<p class="wish callout worry"><span><b>${villager(l.who).name}</b>想搬去${l.to}。${l.seen?l.days+' 天内':'听过辞行后三天内'}，好感再涨 ${l.need} 点就会留下。</span><button data-see="${l.who}">去看看</button></p>`:'')+
+   (w?`<p class="wish">今日心愿：<b>${w.name}</b>想要<b>${TAGS[town.wish.tag]}</b>。送对了，好感翻倍，再添香火。</p>`:'<p class="wish">今天的心愿已经了了。</p>')+
+   '<ul class="folk">'+VILLAGERS.map(row).join('')+town.newcomers.map(id=>row(villager(id))).join('')+'</ul>'+
+   `<p class="empty">搬来的旅人 ${town.newcomers.length}/${TRAVELERS.length}。赛会夺魁，会有新邻居想来；垫底，跟你生分的人会想走。</p>`
+ }
+ // 一个人的档案：来历、性子、喜好、心事、相处的日子。
+ function profile(id){
+   const v=villager(id),p=PEOPLE[id],h=town.hearts(id),t=town.taste(id),heard=Math.max(town.heard[id]||0,h),here=town.here(id)
+   const left=25-town.points[id]%25,some=(a,f)=>a.map(x=>x?`<i>${f(x)}</i>`:'<i class="q">？</i>').join('')
+   const diary=town.diary[id]||[]
+   return `<button class="back" data-back>‹ 全部居民</button>
+   <div class="card"><img alt="${v.name}" src="${face(id)}"><div><h3>${v.name}<small>${v.role} · ${v.where}</small></h3>
+    <p class="facts">${p.age} · ${p.from} · 生辰 ${p.birth[0]} 月 ${p.birth[1]} 日</p>
+    <p class="facts">${p.trait} · 喜欢${p.hobby}</p><p class="moodNow">${here?'此刻：'+esc(town.mood(id)):'现在不在镇上'}</p></div></div>
+   <div class="bond"><b class="hearts">${hearts(h)}</b><b>${BONDS[h].name}</b><span>${h>=5?'已经是家人了':'再 '+left+' 点成「'+BONDS[h+1].name+'」'}</span><div class="bar"><i style="width:${progress(id)}%"></i></div><p>${BONDS[h].text}${v.perk?' '+v.perk+'。':''}</p></div>
+   ${here?actions(id):''}${picking===id?presents(id):''}${note[id]?`<p class="line">${esc(note[id])}</p>`:''}
+   <p class="bio">${p.bio}</p>
+   <h3>喜好</h3><dl class="taste"><dt>最爱</dt><dd>${some(t.loves,i=>item(i).name)}</dd><dt>喜欢</dt><dd>${some(t.likes,g=>TAGS[g])}</dd><dt>不爱</dt><dd>${some(t.dislikes,g=>TAGS[g])}</dd></dl>
+   <h3>心事 ${heard}/5</h3><ol class="story">${p.story.map((s,i)=>i<heard?`<li><b>${BONDS[i+1].name}</b>${s}</li>`:`<li class="lock"><b>${BONDS[i+1].name}</b>${i===heard?'再熟一些，就会讲给你听。':'……'}</li>`).join('')}</ol>
+   <h3>相处的日子</h3>${diary.length?'<ul class="diary">'+diary.map(d=>`<li><small>第 ${d.day} 日</small>${esc(d.text)}</li>`).join('')+'</ul>':'<p class="empty">还没有。去帮帮忙、说说话吧。</p>'}`
  }
  function gifts(){
    const seen=ITEMS.filter(i=>town.seen[i.id]).length
@@ -285,7 +314,7 @@ export function shrineUI(town,{onChange,onIntro,onLot,onCourt}={}){
  }
  function fair(){
    const rows=town.table(),r=town.results
-   return `<p class="wish">每周日晚八点赛会开榜，西湖八镇比这一周的进账、建设和人望（每颗心算 100 分）。其余七镇由各自的神按同一张建设表经营。</p>
+   return `<p class="wish">每周日晚八点赛会开榜，西湖八镇比这一周的进账、建设和人望（每颗心算 100 分）。<b>夺魁有旅人想搬来；垫底会有人想走。</b>其余七镇由各自的神按同一张建设表经营。</p>
    <p class="score">本周河湾：进账 ${town.week} + 建设 ${town.buildValue} + 人望 ${100*town.totalHearts} = <b>${town.score()}</b>　· ${span(town.fairIn)}后开榜</p>
    <ol class="rank">${rows.map(x=>`<li class="${x.home?'home':''}"><span>${x.rank}</span><b>${x.name}</b><small>${x.god}</small><em>${x.score}</em></li>`).join('')}</ol>
    ${r?`<h3>上一届（第 ${r.fair} 届）</h3><p>河湾列第 ${r.rank} 名，得${item(r.prize).name}，香火 +${r.incense}。</p>`:''}`
@@ -301,9 +330,17 @@ export function shrineUI(town,{onChange,onIntro,onLot,onCourt}={}){
  body.addEventListener('click',e=>{
    const b=e.target.closest('button');if(!b||b.disabled)return
    if(b.dataset.court!=null){dlg.close();onCourt?.();return}
+   const d=b.dataset,again=id=>()=>{page='folk';seeing=id;picking=null;render();if(!dlg.open)dlg.showModal()}
+   if(d.see){seeing=d.see;picking=null;render();body.scrollTop=0;return}
+   if(d.back!=null){seeing=picking=null;render();body.scrollTop=0;return}
+   if(d.invite!=null){dlg.close();onInvite?.();return}
+   if(d.talk){const back=seeing;dlg.close();onTalk?.(d.talk,again(back));return}
+   if(d.recall){if(town.recall(d.recall))onChange?.();render();return}
    if(b.dataset.who){picking=picking===b.dataset.who?null:b.dataset.who;render()}
    else if(b.dataset.give){
-     const r=town.give(picking,b.dataset.give);note[picking]=r.text;picking=null;render();onChange?.()
+     const id=picking,r=town.give(id,b.dataset.give);note[id]=r.text;picking=null;render();onChange?.()
+     // 送完礼，切过去看看人家的反应，再回到档案。
+     if(r.ok&&onGift){dlg.close();onGift(id,r,again(id))}
    }
    else if(b.dataset.build){town.build(b.dataset.build);render();onChange?.()}
  })
@@ -316,7 +353,7 @@ export function shrineUI(town,{onChange,onIntro,onLot,onCourt}={}){
  }
  let shown=0
  return {
-   open(p){page=p||page;picking=null;note={};render();if(!dlg.open)dlg.showModal()},
+   open(p){page=p||page;picking=seeing=null;note={};render();if(!dlg.open)dlg.showModal()},
    get isOpen(){return dlg.open},
    ledger,
    // 每帧取新消息。面板开着时刷新数字，选物品时不打断。

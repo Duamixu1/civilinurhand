@@ -13,7 +13,8 @@ if(q.has('speed'))st.speed=Math.max(0,+q.get('speed')||1)
 const now=()=>st.base+(Date.now()-st.real)*st.speed
 const keep=()=>{try{localStorage.setItem(STORE,JSON.stringify(st))}catch{}}
 keep()
-Object.assign(clock,{now,key:SAVE,news:q.has('news')})
+let town=null
+Object.assign(clock,{now,key:SAVE,news:q.has('news'),onTown:t=>town=t})
 function set(ms,speed=st.speed,jump=false){
  st={base:Math.max(ms,now()),real:Date.now(),speed};keep()
  if(jump)clock.jumped=true
@@ -43,6 +44,8 @@ function mount(){
  <small>时间流速（只有管理员版有）</small><div class="row">${SPEEDS.map(([s,t])=>`<button data-speed="${s}">${t}</button>`).join('')}</div>
  <small>往前拨</small><div class="row"><button data-go="hour">+1 小时</button><button data-go="night">过一夜</button></div>
  <div class="row"><button data-go="dawn">明早前 5 秒</button><button data-go="fair">开榜前 5 秒</button></div>
+ <small>试居民来去（两秒后开榜）</small><div class="row"><button data-go="first">这届夺魁</button><button data-go="last">这届垫底</button></div>
+ <div class="row"><button data-go="guest">来一位上供的</button></div>
  <small>管理员存档和玩家存档分开放</small><div class="row"><button data-go="reset">清档，回到现在</button></div></div>`
  document.body.append(box)
  label=box.querySelector('#adminToggle')
@@ -55,6 +58,8 @@ function mount(){
    if(go==='night')set(nextDawn(t)+3*HOUR,st.speed,true)
    if(go==='dawn')set(nextDawn(t)-5e3)
    if(go==='fair')set(nextFair(t)-5e3)
+   if(go==='first'||go==='last'){town.week=go==='first'?1e7:-1e7;set(nextFair(t)-2e3)}
+   if(go==='guest')town.offer(town.pick(town.residents).id,1)
    if(go==='reset'&&confirm('清掉管理员存档，时间回到现在？')){
      localStorage.removeItem(SAVE);st={base:Date.now(),real:Date.now(),speed:1};keep();location.reload()
    }
