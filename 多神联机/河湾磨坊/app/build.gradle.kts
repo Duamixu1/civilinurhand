@@ -13,7 +13,7 @@ android {
         val preview = providers.gradleProperty("morningPreview").isPresent
         val folk = providers.gradleProperty("folkPreview").isPresent
         if (folk) applicationIdSuffix = ".folk" else if (preview) applicationIdSuffix = ".morning"
-        manifestPlaceholders["millLabel"] = if (folk) "四家生计" else if (preview) "差一文" else "河湾磨坊"
+        manifestPlaceholders["millLabel"] = if (folk) "四家生计" else if (preview) "差一文" else "小镇的神明"
         minSdk = 26
         targetSdk = 35
         versionCode = 35

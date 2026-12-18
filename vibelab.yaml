@@ -1,9 +1,9 @@
 app:
   id: "7720593082961592347"
-  name: 镇魂——重生之我是神明带领全村致富
+  name: 小镇的神明
   slogan: 你的房间里住着一座西湖小镇，你是它的土地神。
   description: |-
-    【PICO Space Program 参赛作品】镇魂——重生之我是神明带领全村致富
+    【PICO Space Program 参赛作品】小镇的神明
 
     你是西湖边河湾小镇新来的土地神，整座小镇就摆在你的房间里。伸手托住断桥，送挑夫过河；推一圈石磨，煮一锅热豆浆；攒下钱，把桥、水磨和粮仓一座座建起来。
 
@@ -11,7 +11,7 @@ app:
   tags: [ vibelab_server_vibe_app_tag_strategy ]
   category: game
   icon: vibelab-assets/icon.png
-  landscape: vibelab-assets/landscape.png
+  landscape: vibelab-assets/landscape.jpg
   detail_images:
     - vibelab-assets/detail-1.jpg
     - vibelab-assets/detail-2.jpg
