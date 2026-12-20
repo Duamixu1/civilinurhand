@@ -83,7 +83,8 @@ private fun entry(scope:SpatialAppScope)=with(scope){
             Column(Modifier.windowConstraints(width=860.dp,height=640.dp).background(Color(0xff173e37)).padding(48.dp),
               verticalArrangement=Arrangement.spacedBy(24.dp,Alignment.CenterVertically)){
                 GameText("掌 上 文 明",TofuType.Brush,color=Color(0xffebbb75),fontSize=22.sp)
-                GameText("河湾磨坊",TofuType.Brush,color=Color.White,fontSize=48.sp)
+                // 「神」不在 tofu_brush 子集里，片名用同一款马善政毛笔字预渲染成图
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.title_town_god),contentDescription="小镇的神明",modifier=Modifier.height(60.dp))
                 val resume=ctx.getSharedPreferences("river-life",Context.MODE_PRIVATE).let{it.contains("river-v1")||it.contains("night")}
                 GameText(if(resume)"街坊还在河湾。点「今日」，接着上回的事。" else "第一章 · 借一只手。你是河湾新来的土地，长根正等你帮他过河。",color=Color.White,fontSize=25.sp)
                 Row(horizontalArrangement=Arrangement.spacedBy(16.dp)){

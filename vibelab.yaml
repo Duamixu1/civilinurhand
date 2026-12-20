@@ -21,7 +21,7 @@ app:
     - vibelab-assets/detail-6.jpg
   videos:
     - file: vibelab-assets/demo.mp4
-      cover: vibelab-assets/demo-cover.png
+      cover: vibelab-assets/demo-cover.jpg
 version:
   name: 2.7.0-preview.5
   notes: 参赛首发版：街坊花名册、庙前对话与回礼、神界小院、七日西湖八镇赛会。
