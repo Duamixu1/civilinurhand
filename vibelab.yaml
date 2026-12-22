@@ -1,9 +1,11 @@
 app:
   id: "7720593082961592347"
-  name: 小镇的神明
+  name: 镇魂——重生之我是神明带领全村致富
   slogan: 你的房间里住着一座西湖小镇，你是它的土地神。
   description: |-
-    【PICO Space Program 参赛作品】小镇的神明
+    【PICO Space Program 参赛作品】镇魂——重生之我是神明带领全村致富
+
+    游戏里，它叫「小镇的神明」。
 
     你是西湖边河湾小镇新来的土地神，整座小镇就摆在你的房间里。伸手托住断桥，送挑夫过河；推一圈石磨，煮一锅热豆浆；攒下钱，把桥、水磨和粮仓一座座建起来。
 
@@ -23,8 +25,8 @@ app:
     - file: vibelab-assets/demo.mp4
       cover: vibelab-assets/demo-cover.jpg
 version:
-  name: 2.7.0-preview.5
-  notes: 参赛首发版：街坊花名册、庙前对话与回礼、神界小院、七日西湖八镇赛会。
+  name: 2.7.0-preview.6
+  notes: 应用名与参赛报名名称统一为「镇魂——重生之我是神明带领全村致富」；新增应用图标，开场标题为「小镇的神明」。
   review_notes: Android 工程位于仓库的 多神联机/河湾磨坊 目录（Kotlin + PICO Spatial SDK），在该目录执行 ./gradlew :app:assembleRelease 构建。启动后按开场引导操作即可，无需账号。
 build:
   repo_url: https://github.com/Duamixu1/civilinurhand
